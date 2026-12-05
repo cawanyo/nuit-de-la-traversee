@@ -1,0 +1,36 @@
+import { isAdmin } from "@/lib/auth";
+import { read } from "@/lib/db";
+
+const cell = (v: unknown) => {
+  const s = v === undefined || v === null ? "" : String(v);
+  // Neutralise spreadsheet formulas and quote every cell.
+  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+const csv = (rows: unknown[][]) => "﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
+
+export async function exportCsv(type: "inscriptions" | "tombola") {
+  if (!(await isAdmin())) return new Response("Non autorisé", { status: 401 });
+  const db = await read();
+  let body: string;
+  if (type === "inscriptions") {
+    body = csv([
+      ["Numéro", "Prénom", "Nom", "Email", "Téléphone", "Personnes", "Église", "Note", "Statut", "Arrivé", "Reçue le"],
+      ...db.registrations.map((r) => [r.id.toUpperCase(), r.firstName, r.lastName, r.email, r.phone, r.guests, r.church, r.note, r.status, r.checkedIn ? "oui" : "non", r.createdAt]),
+    ]);
+  } else if (type === "tombola") {
+    body = csv([
+      ["Commande", "Nom", "Email", "Tickets", "Montant (€)", "Numéros", "Statut", "Paiement", "Date"],
+      ...db.raffleOrders.map((o) => [o.id.toUpperCase(), o.name, o.email, o.quantity, (o.amountCents / 100).toFixed(2).replace(".", ","), o.ticketNumbers.join(" "), o.status, o.providerRef ?? o.provider, o.createdAt]),
+    ]);
+  } else {
+    body = "";
+  }
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${type}-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

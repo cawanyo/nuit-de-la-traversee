@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nuit de la Traversée
 
-## Getting Started
+Site de la soirée gospel du 31 décembre : programme, Village des Saveurs, tombola, inscription
+(avec PDF et QR code), infos pratiques, FAQ, et un espace organisateur.
 
-First, run the development server:
+Next.js 16 · React 19 · Tailwind CSS 4 · three.js
+
+## Lancer en local
 
 ```bash
+npm install
+cp .env.example .env.local   # puis remplir ADMIN_PASSWORD et ADMIN_SESSION_SECRET
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Site : http://localhost:3000
+- Espace organisateur : http://localhost:3000/organisateur (mot de passe : `ADMIN_PASSWORD`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Réglages (variables d'environnement)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Obligatoire | Rôle |
+|---|---|---|
+| `ADMIN_PASSWORD` | oui | Mot de passe de l'espace organisateur |
+| `ADMIN_SESSION_SECRET` | oui | Clé de signature des sessions (32 caractères aléatoires ou plus) |
+| `SITE_URL` | en ligne | Adresse publique du site, utilisée dans les emails et les liens PDF |
+| `SMTP_URL` | pour envoyer les emails | Serveur d'envoi, ex. `smtps://utilisateur:motdepasse@smtp.fournisseur.com:465` |
+| `MAIL_FROM` | conseillé | Expéditeur, ex. `Nuit de la Traversée <contact@votre-domaine.fr>` |
+| `STRIPE_SECRET_KEY` | non | Active la vente des tickets en ligne. Sans elle, la page Tombola renvoie vers Contact |
+| `STRIPE_WEBHOOK_SECRET` | avec Stripe | Confirme les paiements reçus par `/api/stripe/webhook` |
+| `DATA_DIR` | non | Dossier des données (par défaut `./data`) |
 
-## Learn More
+Sans `SMTP_URL`, aucun email ne part : chaque email (et son PDF joint) est écrit dans `data/outbox`.
 
-To learn more about Next.js, take a look at the following resources:
+## Données
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Les inscriptions, commandes, contenus et photos envoyées sont stockés dans `data/`
+(`db.json` et `uploads/`). Ce dossier n'est pas versionné. Il faut un serveur avec un disque
+persistant, ou remplacer `src/lib/db.ts` et `src/lib/uploads.ts` par une base de données et un
+stockage de fichiers avant un hébergement sans disque (Vercel).
