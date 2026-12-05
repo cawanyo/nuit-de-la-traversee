@@ -16,15 +16,27 @@ export async function sendMail(mail: Mail): Promise<{ delivered: boolean }> {
   const url = process.env.SMTP_URL;
   if (url) {
     const attachments = mail.attachments?.map((a) => ({ ...a, content: Buffer.from(a.content) }));
-    await nodemailer.createTransport(url).sendMail({ from: FROM, ...mail, attachments });
-    return { delivered: true };
+    try {
+      await nodemailer.createTransport(url).sendMail({ from: FROM, ...mail, attachments });
+      return { delivered: true };
+    } catch (err) {
+      // A mail server hiccup must not lose the registration or the paid order already saved.
+      console.error(`[mail:échec] « ${mail.subject} » pour ${mail.to}`, err);
+      return { delivered: false };
+    }
   }
-  const dir = path.join(process.env.DATA_DIR ?? path.join(process.cwd(), "data"), "outbox");
-  await fs.mkdir(dir, { recursive: true });
-  const file = path.join(dir, `${Date.now()}-${mail.to.replace(/[^a-z0-9@.]/gi, "_")}.html`);
-  await fs.writeFile(file, `<!-- to: ${mail.to} | subject: ${mail.subject} -->\n${mail.html}`);
-  for (const a of mail.attachments ?? []) await fs.writeFile(file.replace(/\.html$/, `-${a.filename}`), a.content);
-  console.info(`[mail:outbox] ${mail.subject} → ${mail.to} (${path.relative(process.cwd(), file)})`);
+  // No mail server configured: keep a copy in data/outbox for testing. On a host without a disk
+  // (Vercel) that fails, and the mail is only logged: registrations and orders still go through.
+  try {
+    const dir = path.join(process.env.DATA_DIR ?? path.join(process.cwd(), "data"), "outbox");
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, `${Date.now()}-${mail.to.replace(/[^a-z0-9@.]/gi, "_")}.html`);
+    await fs.writeFile(file, `<!-- to: ${mail.to} | subject: ${mail.subject} -->\n${mail.html}`);
+    for (const a of mail.attachments ?? []) await fs.writeFile(file.replace(/\.html$/, `-${a.filename}`), a.content);
+    console.info(`[mail:outbox] ${mail.subject} → ${mail.to} (${path.relative(process.cwd(), file)})`);
+  } catch {
+    console.warn(`[mail:non envoyé] SMTP_URL manquant : « ${mail.subject} » pour ${mail.to} n'est pas parti.`);
+  }
   return { delivered: false };
 }
 

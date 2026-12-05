@@ -3,6 +3,28 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 
+const MAX_SIDE = 2000;
+const SHRINK_ABOVE = 1.5 * 1024 * 1024;
+
+/** Re-encodes a large photo as a JPEG of at most 2000 px a side, so uploads stay small and fast. */
+async function shrink(file: File): Promise<File> {
+  if (file.size <= SHRINK_ABOVE) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file; // the server still checks size and format
+  }
+}
+
 /**
  * Photo picker for organizer forms: shows the current photo, previews a newly chosen file,
  * and can remove the photo. Submits `photo` (file) and `removePhoto` ("1") with its form.
@@ -23,6 +45,7 @@ export function PhotoField({
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   // React resets the form after a successful save; clear the preview with it.
   useEffect(() => {
@@ -42,11 +65,21 @@ export function PhotoField({
   const own = preview ?? (removed ? null : current || null);
   const shown = own ?? fallback ?? null;
 
-  function choose(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  async function choose(e: React.ChangeEvent<HTMLInputElement>) {
+    const el = e.currentTarget;
+    const picked = el.files?.[0];
     if (preview) URL.revokeObjectURL(preview);
-    setPreview(file ? URL.createObjectURL(file) : null);
-    if (file) setRemoved(false);
+    if (!picked) return setPreview(null);
+    setBusy(true);
+    const file = await shrink(picked);
+    if (file !== picked) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      el.files = dt.files;
+    }
+    setBusy(false);
+    setPreview(URL.createObjectURL(file));
+    setRemoved(false);
   }
 
   function remove() {
@@ -92,7 +125,9 @@ export function PhotoField({
         )}
       </div>
       {removed && <input type="hidden" name="removePhoto" value="1" />}
-      <p className="text-xs text-muted">JPEG, PNG ou WebP, 8 Mo au plus.</p>
+      <p className="text-xs text-muted" aria-live="polite">
+        {busy ? "Préparation de la photo…" : "JPEG, PNG ou WebP. Les grandes photos sont réduites automatiquement."}
+      </p>
     </div>
   );
 }

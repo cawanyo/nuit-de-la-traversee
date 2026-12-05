@@ -81,7 +81,7 @@ export function Photo({
 }) {
   return (
     <div className={`photo relative bg-ink-2 ${className}`} style={{ aspectRatio: ratio }}>
-      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={src.startsWith("/media/")} className="object-cover" />
+      <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={src.startsWith("/media/") || src.startsWith("http")} className="object-cover" />
       <div aria-hidden className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_rgb(230_210_168/0.08)]" />
     </div>
   );

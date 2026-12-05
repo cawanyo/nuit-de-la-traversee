@@ -3,23 +3,78 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
+import postgres from "postgres";
 import type { Db } from "./types";
 import { seed } from "./seed";
 
-// A small JSON-file store: enough for one event and a few thousand records.
-// Swap this module for a real database (Postgres, SQLite) before going to production
-// on a host with an ephemeral filesystem.
+/*
+ * The whole event fits in one JSON document (content, registrations, orders): a few hundred KB at most.
+ * - With DATABASE_URL (or POSTGRES_URL, as Vercel's Neon integration sets it), it lives in one Postgres row,
+ *   and every change runs in a transaction holding that row's lock, so writes never overlap.
+ * - Without it (local development), it lives in data/db.json, with writes queued in this process.
+ */
+
+const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+
+/** Fills in settings added after the data was first saved, with their defaults. */
+function normalize(stored: Partial<Db>): Db {
+  return { ...structuredClone(seed), ...stored, event: { ...structuredClone(seed.event), ...stored.event } } as Db;
+}
+
+/* ───────── Postgres ───────── */
+
+const g = globalThis as unknown as { __ndltSql?: postgres.Sql; __ndltReady?: Promise<void> };
+
+function sql() {
+  // prepare: false keeps it compatible with poolers (Neon, Supabase, PgBouncer).
+  g.__ndltSql ??= postgres(DATABASE_URL!, { max: 5, prepare: false, idle_timeout: 20, connect_timeout: 15, onnotice: () => {} });
+  return g.__ndltSql;
+}
+
+function ready() {
+  g.__ndltReady ??= (async () => {
+    const s = sql();
+    await s`create table if not exists ndlt_store (
+      id int primary key,
+      data jsonb not null,
+      updated_at timestamptz not null default now()
+    )`;
+    await s`insert into ndlt_store (id, data) values (1, ${s.json(seed as unknown as postgres.JSONValue)}) on conflict (id) do nothing`;
+  })().catch((err) => {
+    g.__ndltReady = undefined;
+    throw err;
+  });
+  return g.__ndltReady;
+}
+
+const asJson = (db: Db) => db as unknown as postgres.JSONValue;
+
+async function pgRead(): Promise<Db> {
+  await ready();
+  const [row] = await sql()`select data from ndlt_store where id = 1`;
+  return normalize(row.data as Partial<Db>);
+}
+
+async function pgWrite<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+  await ready();
+  return (await sql().begin(async (tx) => {
+    const [row] = await tx`select data from ndlt_store where id = 1 for update`;
+    const db = normalize(row.data as Partial<Db>);
+    const result = await fn(db);
+    await tx`update ndlt_store set data = ${tx.json(asJson(db))}, updated_at = now() where id = 1`;
+    return result;
+  })) as T;
+}
+
+/* ───────── Local file ───────── */
+
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
-
 let queue: Promise<unknown> = Promise.resolve();
 
 async function load(): Promise<Db> {
   try {
-    const raw = await fs.readFile(DB_FILE, "utf8");
-    const stored = JSON.parse(raw) as Partial<Db>;
-    // New event settings get their default until the organizers change them.
-    return { ...structuredClone(seed), ...stored, event: { ...structuredClone(seed.event), ...stored.event } } as Db;
+    return normalize(JSON.parse(await fs.readFile(DB_FILE, "utf8")) as Partial<Db>);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     const fresh = structuredClone(seed);
@@ -35,16 +90,13 @@ async function save(db: Db) {
   await fs.rename(tmp, DB_FILE);
 }
 
-/** Read a snapshot of the store. Always at request time, so organizer edits show at once. */
-export async function read(): Promise<Db> {
-  await connection();
+function fileRead(): Promise<Db> {
   const run = queue.then(load);
   queue = run.catch(() => undefined);
   return run;
 }
 
-/** Run a mutation in order with every other write, then persist it. */
-export function write<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+function fileWrite<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
   const run = queue.then(async () => {
     const db = await load();
     const result = await fn(db);
@@ -53,6 +105,25 @@ export function write<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
   });
   queue = run.catch(() => undefined);
   return run;
+}
+
+/* ───────── API ───────── */
+
+function backend() {
+  if (!DATABASE_URL && process.env.VERCEL)
+    throw new Error("DATABASE_URL manquant : ajoutez une base Postgres au projet Vercel (Storage → Neon), puis redéployez.");
+  return DATABASE_URL ? "pg" : "file";
+}
+
+/** Read a snapshot of the store. Always at request time, so organizer edits show at once. */
+export async function read(): Promise<Db> {
+  await connection();
+  return backend() === "pg" ? pgRead() : fileRead();
+}
+
+/** Run a mutation in order with every other write, then persist it. */
+export function write<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+  return backend() === "pg" ? pgWrite(fn) : fileWrite(fn);
 }
 
 export const newId = () => randomUUID().slice(0, 8);
