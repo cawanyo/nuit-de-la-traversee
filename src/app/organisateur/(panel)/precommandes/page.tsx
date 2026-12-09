@@ -34,7 +34,7 @@ export default async function Precommandes({ searchParams }: { searchParams: Pro
       if (l.kind === "dish") add(l.dishId, l.name, l.course, l.quantity);
       else for (const c of l.choices) add(c.dishId, c.name, c.course, 1);
     }
-  const order = ["entree", "plat", "dessert"];
+  const order = ["entree", "plat", "dessert", "boisson"];
   const kitchen = [...counts.values()].sort((a, b) => order.indexOf(a.course) - order.indexOf(b.course) || b.n - a.n);
 
   return (

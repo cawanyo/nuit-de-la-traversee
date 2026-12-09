@@ -10,7 +10,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Village des Saveurs",
-  description: "Le menu du traiteur de la soirée : entrées, plats, desserts et formules. Pré-commandez en ligne et réglez sur place.",
+  description: "Le menu du traiteur de la soirée : entrées, plats, desserts, boissons et formules. Pré-commandez en ligne et réglez sur place.",
 };
 
 export default async function VillagePage() {

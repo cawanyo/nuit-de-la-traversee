@@ -69,7 +69,7 @@ export default async function Home() {
               Le Village des Saveurs, <em className="italic text-champagne">votre repas réservé</em>
             </h2>
             <p className="max-w-md text-sand">
-              {caterer.name} sert entrées, plats et desserts toute la soirée. Pré-commandez en ligne, recevez votre reçu
+              {caterer.name} sert entrées, plats, desserts et boissons toute la soirée. Pré-commandez en ligne, recevez votre reçu
               et réglez sur place.
             </p>
             {sets.length > 0 && (

@@ -40,7 +40,7 @@ export type Registration = {
   token?: string;
 };
 
-export type Course = "entree" | "plat" | "dessert";
+export type Course = "entree" | "plat" | "dessert" | "boisson";
 
 /** The Village's caterer: one stand, one menu. */
 export type Caterer = {

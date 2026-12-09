@@ -1,8 +1,8 @@
 import type { Course, Dish, Formula, PreorderLine } from "./types";
 
-export const COURSES: Course[] = ["entree", "plat", "dessert"];
-export const COURSE_LABEL: Record<Course, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert" };
-export const COURSE_PLURAL: Record<Course, string> = { entree: "Entrées", plat: "Plats", dessert: "Desserts" };
+export const COURSES: Course[] = ["entree", "plat", "dessert", "boisson"];
+export const COURSE_LABEL: Record<Course, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson" };
+export const COURSE_PLURAL: Record<Course, string> = { entree: "Entrées", plat: "Plats", dessert: "Desserts", boisson: "Boissons" };
 
 /** The photo shown for the caterer when none was uploaded. */
 export const CATERER_PHOTO = "/img/village/traiteur.jpg";

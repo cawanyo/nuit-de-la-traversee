@@ -35,7 +35,7 @@ export const seed: Db = {
   ],
   caterer: {
     name: "Le Traiteur de la Traversée",
-    description: "Une cuisine maison : entrées, plats chauds et desserts servis toute la soirée.",
+    description: "Une cuisine maison : entrées, plats chauds, desserts et boissons servis toute la soirée.",
     image: "",
     preorderOpen: true,
     pickupNote: "Retrait au stand du traiteur pendant la soirée, sur présentation du reçu. Règlement sur place.",
@@ -49,11 +49,16 @@ export const seed: Db = {
     { id: "d5", course: "plat", name: "Assiette végétarienne", description: "Légumes rôtis, céréales et sauce maison.", priceCents: 1100, available: true },
     { id: "d6", course: "dessert", name: "Bûche du Nouvel An", description: "Chocolat et praliné.", priceCents: 500, available: true },
     { id: "d7", course: "dessert", name: "Salade de fruits frais", description: "Fruits de saison.", priceCents: 400, available: true },
+    { id: "d8", course: "boisson", name: "Jus de bissap", description: "Fleurs d'hibiscus, maison. 33 cl.", priceCents: 300, available: true },
+    { id: "d9", course: "boisson", name: "Jus de gingembre", description: "Maison, bien frais. 33 cl.", priceCents: 300, available: true },
+    { id: "d10", course: "boisson", name: "Soda", description: "Canette 33 cl.", priceCents: 250, available: true },
+    { id: "d11", course: "boisson", name: "Eau minérale", description: "Bouteille 50 cl.", priceCents: 150, available: true },
+    { id: "d12", course: "boisson", name: "Café ou thé", description: "Servi chaud.", priceCents: 200, available: true },
   ],
   formulas: [
     { id: "fm1", name: "Entrée + Plat", description: "Une entrée et un plat au choix.", priceCents: 1600, courses: ["entree", "plat"], dishIds: [], available: true },
     { id: "fm2", name: "Plat + Dessert", description: "Un plat et un dessert au choix.", priceCents: 1500, courses: ["plat", "dessert"], dishIds: [], available: true },
-    { id: "fm3", name: "Menu de la Traversée", description: "Entrée, plat et dessert au choix.", priceCents: 2000, courses: ["entree", "plat", "dessert"], dishIds: [], available: true },
+    { id: "fm3", name: "Menu de la Traversée", description: "Entrée, plat, dessert et une boisson au choix.", priceCents: 2200, courses: ["entree", "plat", "dessert", "boisson"], dishIds: [], available: true },
   ],
   faq: [
     { id: "f1", question: "L'inscription est-elle obligatoire ?", answer: "Oui. Elle nous permet de préparer l'accueil et les places. Elle se fait en deux minutes, sans créer de compte, et vous recevez une confirmation par email." },

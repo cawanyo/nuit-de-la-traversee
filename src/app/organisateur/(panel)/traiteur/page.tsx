@@ -174,7 +174,7 @@ function FormulaForm({ formula, menu }: { formula?: Formula; menu: Dish[] }) {
         <label htmlFor={`fd-${k}`}>Description</label>
         <input id={`fd-${k}`} name="description" defaultValue={formula?.description} className="input" />
       </div>
-      <fieldset className="grid gap-4 md:grid-cols-3">
+      <fieldset className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <legend className="caps mb-3 text-[0.68rem] text-sand">Composition</legend>
         {COURSES.map((c) => (
           <div key={c} className="grid content-start gap-2 border border-line p-4">

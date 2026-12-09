@@ -80,7 +80,7 @@ export async function toggleCheckIn(fd: FormData) {
 /* Traiteur, menu et formules */
 
 const MENU = "/organisateur/traiteur";
-const COURSES: Course[] = ["entree", "plat", "dessert"];
+const COURSES: Course[] = ["entree", "plat", "dessert", "boisson"];
 
 /** "12", "12,50" or "12.5" euros → cents; null when it is not a sensible price. */
 function cents(v: string): number | null {
@@ -113,7 +113,7 @@ export async function saveDish(fd: FormData) {
   const course = s(fd, "course") as Course;
   const price = cents(s(fd, "price"));
   if (!name) done(MENU, "Le nom du plat est obligatoire", "err");
-  if (!COURSES.includes(course)) done(MENU, "Choisissez entrée, plat ou dessert", "err");
+  if (!COURSES.includes(course)) done(MENU, "Choisissez entrée, plat, dessert ou boisson", "err");
   if (price === null) done(MENU, "Prix invalide, par exemple 12 ou 12,50", "err");
   const { menu } = await read();
   const existing = menu.find((d) => d.id === id);
