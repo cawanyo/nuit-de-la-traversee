@@ -2,7 +2,8 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { formatLongDate, formatTime } from "./format";
-import type { EventInfo, RaffleOrder, Registration } from "./types";
+import type { Caterer, EventInfo, Preorder, Registration } from "./types";
+import { COURSE_LABEL } from "./menu";
 
 const INK = rgb(0.04, 0.035, 0.03);
 const MUTED = rgb(0.42, 0.39, 0.35);
@@ -88,48 +89,91 @@ export async function registrationPdf(reg: Registration, event: EventInfo): Prom
   return doc.save();
 }
 
-/** One A5 page per raffle ticket: the number large, the buyer, and a QR code of the number. */
-export async function ticketsPdf(order: RaffleOrder, event: EventInfo): Promise<Uint8Array> {
+const euro = (cents: number) => clean(new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100));
+
+/** Splits text into lines that fit `width` at `size`. */
+function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of clean(text).split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(next, size) <= width || !line) line = next;
+    else {
+      out.push(line);
+      line = word;
+    }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/** The pre-order receipt: what was ordered, the total to pay on site, and a QR code of the number. */
+export async function receiptPdf(order: Preorder, event: EventInfo, caterer: Caterer): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Tickets de tombola - ${event.name}`);
+  const number = order.id.toUpperCase();
+  doc.setTitle(`Pré-commande ${number} - ${event.name}`);
   doc.setAuthor(event.name);
   doc.setLanguage("fr-FR");
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
   const sans = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  let page = doc.addPage(A5);
+  const W = page.getWidth();
+  const L = 48;
+  const R = W - 48;
+  const right = (p: PDFPage, text: string, y: number, font: PDFFont, size: number, color = INK) =>
+    p.drawText(clean(text), { x: R - font.widthOfTextAtSize(clean(text), size), y, size, font, color });
+  let y = 0;
+  const room = (needed: number) => {
+    if (y - needed > 60) return;
+    page = doc.addPage(A5);
+    y = 540;
+  };
+
+  page.drawRectangle({ x: 0, y: 589.28, width: W, height: 6, color: TERRACOTTA });
+  y = 536;
+  centered(page, event.name, y, serif, 26);
+  y -= 24;
+  centered(page, "Reçu de pré-commande", y, sans, 11, TERRACOTTA);
+  y -= 16;
   const date = formatLongDate(event.date);
-  const total = order.ticketNumbers.length;
+  centered(page, `${caterer.name} · ${date.charAt(0).toUpperCase()}${date.slice(1)}`, y, sans, 9.5, MUTED);
 
-  order.ticketNumbers.forEach((num, i) => {
-    const page = doc.addPage(A5);
-    const W = page.getWidth();
-    page.drawRectangle({ x: 0, y: 589.28, width: W, height: 6, color: TERRACOTTA });
+  y -= 26;
+  page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.75, color: LINE });
+  y -= 28;
+  page.drawText(clean(order.name), { x: L, y, size: 17, font: serif, color: INK });
+  right(page, `N° ${number}`, y, bold, 13);
+  y -= 26;
 
-    let y = 536;
-    centered(page, event.name, y, serif, 28);
-    y -= 26;
-    centered(page, `Tombola · tirage à ${formatTime(event.drawTime)}`, y, sans, 10.5, MUTED);
-    y -= 16;
-    centered(page, `${date.charAt(0).toUpperCase()}${date.slice(1)}`, y, sans, 10.5, MUTED);
+  for (const l of order.lines) {
+    const label = l.kind === "dish" ? `${l.quantity} × ${l.name}` : `Formule ${l.name}`;
+    const rows = wrap(label, sans, 10.5, R - L - 80);
+    room(rows.length * 14 + (l.kind === "formula" ? l.choices.length * 13 : 0) + 10);
+    rows.forEach((t, i) => page.drawText(t, { x: L, y: y - i * 14, size: 10.5, font: sans, color: INK }));
+    right(page, euro(l.quantity * l.unitCents), y, sans, 10.5);
+    y -= rows.length * 14;
+    if (l.kind === "formula")
+      for (const c of l.choices) {
+        page.drawText(clean(`${COURSE_LABEL[c.course]} : ${c.name}`), { x: L + 12, y, size: 9, font: sans, color: MUTED });
+        y -= 13;
+      }
+    y -= 6;
+  }
 
-    y -= 30;
-    page.drawLine({ start: { x: 56, y }, end: { x: W - 56, y }, thickness: 0.75, color: LINE });
+  room(150);
+  y -= 2;
+  page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.75, color: LINE });
+  y -= 20;
+  page.drawText("Total à régler sur place", { x: L, y, size: 11, font: bold, color: INK });
+  right(page, euro(order.totalCents), y, bold, 13);
 
-    y -= 92;
-    centered(page, String(num), y, serif, 88, TERRACOTTA);
-    y -= 28;
-    centered(page, total > 1 ? `Ticket ${i + 1} sur ${total}` : "Ticket", y, sans, 10.5, MUTED);
-    y -= 28;
-    centered(page, order.name, y, serif, 18);
-
-    const size = 130;
-    const top = y - 22;
-    drawQr(page, `NDLT-T-${num}`, (W - size) / 2, top, size);
-
-    y = top - size - 30;
-    centered(page, `Commande ${order.id.toUpperCase()}`, y, sans, 9.5, MUTED);
-    y -= 15;
-    centered(page, "Gardez ce ticket jusqu'au tirage.", y, sans, 9.5, MUTED);
-  });
+  y -= 30;
+  const size = 96;
+  drawQr(page, `NDLT-C-${number}`, L, y, size);
+  const note = wrap(caterer.pickupNote || "Présentez ce reçu au stand du traiteur.", sans, 9.5, R - L - size - 20);
+  note.forEach((t, i) => page.drawText(t, { x: L + size + 20, y: y - 14 - i * 13, size: 9.5, font: sans, color: MUTED }));
 
   return doc.save();
 }

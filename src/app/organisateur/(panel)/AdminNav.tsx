@@ -8,8 +8,8 @@ import { Icon } from "@/components/Icon";
 const LINKS = [
   { href: "/organisateur", label: "Tableau de bord", icon: "chart" },
   { href: "/organisateur/inscriptions", label: "Inscriptions", icon: "users" },
-  { href: "/organisateur/tombola", label: "Tombola", icon: "ticket" },
-  { href: "/organisateur/prestataires", label: "Prestataires", icon: "store" },
+  { href: "/organisateur/precommandes", label: "Pré-commandes", icon: "ticket" },
+  { href: "/organisateur/traiteur", label: "Traiteur et menu", icon: "plate" },
   { href: "/organisateur/programme", label: "Programme", icon: "list" },
   { href: "/organisateur/evenement", label: "Événement et FAQ", icon: "settings" },
 ];

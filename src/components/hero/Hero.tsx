@@ -103,7 +103,7 @@ export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[
             Nuit de la <em className="font-normal italic text-champagne">Traversée</em>
           </h1>
           <p className="enter max-w-md text-lg text-sand" style={{ "--i": 2 } as React.CSSProperties}>
-            La soirée gospel du 31 décembre. Louange, chorales, Village des Saveurs et tombola pour passer
+            La soirée gospel du 31 décembre. Louange, chorales et Village des Saveurs pour passer
             minuit ensemble.
           </p>
           <div className="enter flex flex-wrap gap-3" style={{ "--i": 3 } as React.CSSProperties}>

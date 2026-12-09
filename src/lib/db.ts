@@ -16,9 +16,22 @@ import { seed } from "./seed";
 
 const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 
-/** Fills in settings added after the data was first saved, with their defaults. */
+// Data from earlier versions of the site (several vendors, the raffle) that is no longer used.
+const RETIRED = ["vendors", "prizes", "raffleOrders", "nextTicketNumber", "messages"];
+const RETIRED_EVENT = ["ticketPriceCents", "maxTicketsPerOrder", "firstTicket", "lastTicket", "drawTime"];
+
+/** Fills in settings added after the data was first saved, with their defaults, and drops retired ones. */
 function normalize(stored: Partial<Db>): Db {
-  return { ...structuredClone(seed), ...stored, event: { ...structuredClone(seed.event), ...stored.event } } as Db;
+  const base = structuredClone(seed);
+  const db = {
+    ...base,
+    ...stored,
+    event: { ...base.event, ...stored.event },
+    caterer: { ...base.caterer, ...stored.caterer },
+  } as Db & Record<string, unknown>;
+  for (const k of RETIRED) delete db[k];
+  for (const k of RETIRED_EVENT) delete (db.event as unknown as Record<string, unknown>)[k];
+  return db;
 }
 
 /* ───────── Postgres ───────── */

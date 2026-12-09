@@ -21,7 +21,7 @@ export async function GET() {
     `DTEND;TZID=Europe/Paris:${stamp(event.date, event.end, endsNextDay)}`,
     `SUMMARY:${event.name} — ${event.subtitle}`,
     `LOCATION:${[event.venueName, event.street, event.city].join(", ").replace(/,/g, "\\,")}`,
-    "DESCRIPTION:Louange\\, chorales\\, Village des Saveurs et tombola.",
+    "DESCRIPTION:Louange\\, chorales et Village des Saveurs.",
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");

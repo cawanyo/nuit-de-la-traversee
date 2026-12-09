@@ -39,8 +39,8 @@ export function RegistrationForm() {
           <a href={v.pdf} download={`inscription-${v.ref}.pdf`} className="btn btn-primary">
             Télécharger le PDF
           </a>
-          <Link href="/tombola" className="btn btn-ghost">
-            Voir les lots de la tombola
+          <Link href="/village" className="btn btn-ghost">
+            Pré-commander mon repas
           </Link>
         </div>
       </div>

@@ -1,7 +1,7 @@
 # Nuit de la Traversée
 
-Site de la soirée gospel du 31 décembre : programme, Village des Saveurs, tombola, inscription
-(avec PDF et QR code), infos pratiques, FAQ, et un espace organisateur.
+Site de la soirée gospel du 31 décembre : programme, Village des Saveurs (menu du traiteur et
+pré-commande avec reçu PDF), inscription (avec PDF et QR code), infos pratiques, FAQ, et un espace organisateur.
 
 Next.js 16 · React 19 · Tailwind CSS 4 · three.js
 
@@ -25,8 +25,6 @@ npm run dev
 | `SITE_URL` | en ligne | Adresse publique du site, utilisée dans les emails et les liens PDF |
 | `SMTP_URL` | pour envoyer les emails | Serveur d'envoi, ex. `smtps://utilisateur:motdepasse@smtp.fournisseur.com:465` |
 | `MAIL_FROM` | conseillé | Expéditeur, ex. `Nuit de la Traversée <contact@votre-domaine.fr>` |
-| `STRIPE_SECRET_KEY` | non | Active la vente des tickets en ligne. Sans elle, la page Tombola renvoie vers Contact |
-| `STRIPE_WEBHOOK_SECRET` | avec Stripe | Confirme les paiements reçus par `/api/stripe/webhook` |
 | `DATABASE_URL` | sur Vercel | Base Postgres (Neon). Vide : données dans `./data` |
 | `BLOB_READ_WRITE_TOKEN` | sur Vercel | Stockage des photos envoyées (Vercel Blob). Vide : `./data/uploads` |
 | `DATA_DIR` | non | Dossier des données locales (par défaut `./data`) |
@@ -35,9 +33,9 @@ Sans `SMTP_URL`, aucun email ne part : chaque email (et son PDF joint) est écri
 
 ## Données
 
-- **En ligne** (`DATABASE_URL` défini) : tout le contenu, les inscriptions et les commandes sont dans
+- **En ligne** (`DATABASE_URL` défini) : tout le contenu, les inscriptions et les pré-commandes sont dans
   une table Postgres `ndlt_store`, créée automatiquement. Chaque modification passe par une
-  transaction verrouillée : deux personnes ne peuvent pas prendre la même place ni le même ticket.
+  transaction verrouillée : deux personnes ne peuvent pas écraser leurs enregistrements.
   Les photos envoyées depuis l'espace organisateur vont sur Vercel Blob.
 - **En local** (sans `DATABASE_URL`) : tout est dans `data/db.json` et `data/uploads/`
   (non versionnés).

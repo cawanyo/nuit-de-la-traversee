@@ -41,7 +41,6 @@ export default async function EvenementAdmin() {
           <F name="doorsOpen" label="Ouverture des portes" type="time" value={event.doorsOpen} />
           <F name="start" label="Début de la louange" type="time" value={event.start} />
           <F name="end" label="Fin" type="time" value={event.end} hint="Heure du lendemain matin si besoin." />
-          <F name="drawTime" label="Tirage de la tombola" type="time" value={event.drawTime} />
         </Group>
         <Group title="Lieu et accès">
           <F name="venueName" label="Nom du lieu" value={event.venueName} />
@@ -51,13 +50,9 @@ export default async function EvenementAdmin() {
           <T name="transport" label="Transports, une ligne par moyen" value={event.transport.join("\n")} />
           <T name="parking" label="Stationnement" value={event.parking} />
         </Group>
-        <Group title="Contacts et tombola">
+        <Group title="Contacts">
           <F name="contactEmail" label="Email de contact" type="email" value={event.contactEmail} hint="Affiché sur la page Contact pour vous écrire." />
           <F name="contactPhone" label="Téléphone" value={event.contactPhone} />
-          <F name="ticketPrice" label="Prix du ticket (€)" type="number" value={event.ticketPriceCents / 100} />
-          <F name="maxTicketsPerOrder" label="Tickets maximum par commande" type="number" value={event.maxTicketsPerOrder} />
-          <F name="firstTicket" label="Premier numéro de ticket" type="number" value={event.firstTicket} />
-          <F name="lastTicket" label="Dernier numéro de ticket" type="number" value={event.lastTicket} hint={`Soit ${event.lastTicket - event.firstTicket + 1} tickets en vente.`} />
         </Group>
         <button className="btn btn-primary w-fit">Enregistrer les informations</button>
       </form>

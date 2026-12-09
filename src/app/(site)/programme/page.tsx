@@ -10,7 +10,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Le programme",
-  description: "Le déroulement de la Nuit de la Traversée heure par heure : louange, chorales, veillée, compte à rebours et tirage de la tombola.",
+  description: "Le déroulement de la Nuit de la Traversée heure par heure : louange, chorales, veillée et compte à rebours.",
 };
 
 export default async function ProgrammePage() {

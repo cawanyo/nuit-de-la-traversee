@@ -5,9 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/auth";
 import { newId, read, write } from "@/lib/db";
-import { markOrderPaid } from "@/lib/payments";
 import { removeUpload, saveUpload } from "@/lib/uploads";
-import type { Vendor, VendorCategory } from "@/lib/types";
+import type { Course } from "@/lib/types";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -78,94 +77,115 @@ export async function toggleCheckIn(fd: FormData) {
   revalidatePath("/organisateur", "layout");
 }
 
-/* Tombola */
+/* Traiteur, menu et formules */
 
-export async function markPaidManually(fd: FormData) {
-  await requireAdmin();
-  const paid = await markOrderPaid(s(fd, "id"), "manuel");
-  if (!paid.ok) done("/organisateur/tombola", "Plus assez de numéros libres pour cette commande", "err");
-  done("/organisateur/tombola", "Commande payée, tickets envoyés");
+const MENU = "/organisateur/traiteur";
+const COURSES: Course[] = ["entree", "plat", "dessert"];
+
+/** "12", "12,50" or "12.5" euros → cents; null when it is not a sensible price. */
+function cents(v: string): number | null {
+  const n = Number(v.replace(/\s|€/g, "").replace(",", "."));
+  return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) : null;
 }
 
-export async function cancelOrder(fd: FormData) {
+export async function saveCaterer(fd: FormData) {
+  await requireAdmin();
+  const name = s(fd, "name");
+  if (!name) done(MENU, "Le nom du traiteur est obligatoire", "err");
+  const { caterer } = await read();
+  const image = await nextPhoto(fd, caterer.image, MENU);
+  await write((db) => {
+    db.caterer = {
+      name,
+      description: s(fd, "description"),
+      pickupNote: s(fd, "pickupNote"),
+      preorderOpen: fd.get("preorderOpen") === "on",
+      image,
+    };
+  });
+  done(MENU, "Traiteur mis à jour");
+}
+
+export async function saveDish(fd: FormData) {
   await requireAdmin();
   const id = s(fd, "id");
+  const name = s(fd, "name");
+  const course = s(fd, "course") as Course;
+  const price = cents(s(fd, "price"));
+  if (!name) done(MENU, "Le nom du plat est obligatoire", "err");
+  if (!COURSES.includes(course)) done(MENU, "Choisissez entrée, plat ou dessert", "err");
+  if (price === null) done(MENU, "Prix invalide, par exemple 12 ou 12,50", "err");
+  const { menu } = await read();
+  const existing = menu.find((d) => d.id === id);
+  const image = await nextPhoto(fd, existing?.image, MENU);
+  const data = { name, course, description: s(fd, "description"), priceCents: price!, available: fd.get("available") === "on", image: image || undefined };
   await write((db) => {
-    const o = db.raffleOrders.find((x) => x.id === id);
-    if (o && o.status === "en attente") o.status = "annulée";
+    const d = db.menu.find((x) => x.id === id);
+    if (d) Object.assign(d, data);
+    else db.menu.push({ id: newId(), ...data });
+  });
+  done(MENU, existing ? "Plat mis à jour" : "Plat ajouté");
+}
+
+export async function deleteDish(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  const { menu } = await read();
+  await removeUpload(menu.find((d) => d.id === id)?.image);
+  await write((db) => {
+    db.menu = db.menu.filter((d) => d.id !== id);
+    for (const f of db.formulas) f.dishIds = f.dishIds.filter((x) => x !== id);
+  });
+  done(MENU, "Plat supprimé");
+}
+
+export async function saveFormula(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  const name = s(fd, "name");
+  const price = cents(s(fd, "price"));
+  const courses = COURSES.filter((c) => fd.getAll("courses").includes(c));
+  if (!name) done(MENU, "Le nom de la formule est obligatoire", "err");
+  if (price === null) done(MENU, "Prix invalide, par exemple 16 ou 16,50", "err");
+  if (courses.length === 0) done(MENU, "Cochez au moins une partie du repas", "err");
+  const { menu } = await read();
+  // Keep only picked dishes that belong to an included course; none picked means all of them.
+  const dishIds = fd
+    .getAll("dishIds")
+    .map(String)
+    .filter((d) => menu.some((m) => m.id === d && courses.includes(m.course)));
+  const data = { name, description: s(fd, "description"), priceCents: price!, courses, dishIds, available: fd.get("available") === "on" };
+  let added = false;
+  await write((db) => {
+    const f = db.formulas.find((x) => x.id === id);
+    if (f) Object.assign(f, data);
+    else {
+      db.formulas.push({ id: newId(), ...data });
+      added = true;
+    }
+  });
+  done(MENU, added ? "Formule ajoutée" : "Formule mise à jour");
+}
+
+export async function deleteFormula(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  await write((db) => void (db.formulas = db.formulas.filter((f) => f.id !== id)));
+  done(MENU, "Formule supprimée");
+}
+
+/* Pré-commandes */
+
+export async function setPreorderStatus(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  const status = s(fd, "status");
+  if (status !== "confirmée" && status !== "servie" && status !== "annulée") return;
+  await write((db) => {
+    const o = db.preorders.find((x) => x.id === id);
+    if (o) o.status = status;
   });
   revalidatePath("/organisateur", "layout");
-}
-
-export async function savePrize(fd: FormData) {
-  await requireAdmin();
-  const back = "/organisateur/tombola";
-  const id = s(fd, "id");
-  const title = s(fd, "title");
-  if (!title) done(back, "Le nom du lot est obligatoire", "err");
-  const { prizes } = await read();
-  const existing = prizes.find((p) => p.id === id);
-  const image = await nextPhoto(fd, existing?.image, back);
-  const rank = Math.max(1, Math.round(Number(s(fd, "rank")) || prizes.length + 1));
-  await write((db) => {
-    const others = db.prizes.filter((p) => p.id !== id).sort((a, b) => a.rank - b.rank);
-    const prize = { id: existing?.id ?? newId(), rank, title, description: s(fd, "description"), image };
-    others.splice(Math.min(rank - 1, others.length), 0, prize);
-    db.prizes = others.map((p, i) => ({ ...p, rank: i + 1 }));
-  });
-  done(back, existing ? "Lot mis à jour" : "Lot ajouté");
-}
-
-export async function deletePrize(fd: FormData) {
-  await requireAdmin();
-  const id = s(fd, "id");
-  const { prizes } = await read();
-  await removeUpload(prizes.find((p) => p.id === id)?.image);
-  await write((db) => {
-    db.prizes = db.prizes
-      .filter((p) => p.id !== id)
-      .sort((a, b) => a.rank - b.rank)
-      .map((p, i) => ({ ...p, rank: i + 1 }));
-  });
-  done("/organisateur/tombola", "Lot supprimé");
-}
-
-/* Prestataires */
-
-const CATEGORIES: VendorCategory[] = ["traiteur", "cafeteria", "cocktails", "autre"];
-
-export async function saveVendor(fd: FormData) {
-  await requireAdmin();
-  const back = "/organisateur/prestataires";
-  const id = s(fd, "id");
-  const category = s(fd, "category") as VendorCategory;
-  const name = s(fd, "name");
-  if (!name) done(back, "Le nom est obligatoire", "err");
-  const { vendors } = await read();
-  const existing = vendors.find((v) => v.id === id);
-  const image = await nextPhoto(fd, existing?.image, back);
-  const data = {
-    name,
-    category: CATEGORIES.includes(category) ? category : "autre",
-    description: s(fd, "description"),
-    offer: lines(s(fd, "offer")),
-    image,
-  } satisfies Omit<Vendor, "id">;
-  await write((db) => {
-    const v = db.vendors.find((x) => x.id === id);
-    if (v) Object.assign(v, data);
-    else db.vendors.push({ id: newId(), ...data });
-  });
-  done(back, existing ? "Prestataire mis à jour" : "Prestataire ajouté");
-}
-
-export async function deleteVendor(fd: FormData) {
-  await requireAdmin();
-  const id = s(fd, "id");
-  const { vendors } = await read();
-  await removeUpload(vendors.find((v) => v.id === id)?.image);
-  await write((db) => void (db.vendors = db.vendors.filter((v) => v.id !== id)));
-  done("/organisateur/prestataires", "Prestataire supprimé");
 }
 
 /* Programme */
@@ -199,7 +219,6 @@ const eventSchema = z.object({
   doorsOpen: z.string().regex(/^\d{2}:\d{2}$/),
   start: z.string().regex(/^\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{2}:\d{2}$/),
-  drawTime: z.string().regex(/^\d{2}:\d{2}$/),
   venueName: z.string(),
   street: z.string(),
   city: z.string(),
@@ -207,10 +226,6 @@ const eventSchema = z.object({
   parking: z.string(),
   contactEmail: z.string().email(),
   contactPhone: z.string(),
-  ticketPrice: z.coerce.number().min(0.5).max(1000),
-  maxTicketsPerOrder: z.coerce.number().int().min(1).max(200),
-  firstTicket: z.coerce.number().int().min(1).max(999999),
-  lastTicket: z.coerce.number().int().min(1).max(999999),
   capacity: z.coerce.number().int().min(1).max(100000),
 });
 
@@ -219,10 +234,9 @@ export async function saveEvent(fd: FormData) {
   const raw = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v).trim()]));
   const parsed = eventSchema.safeParse(raw);
   if (!parsed.success) done("/organisateur/evenement", "Vérifiez les champs : format invalide", "err");
-  if (parsed.data!.lastTicket < parsed.data!.firstTicket) done("/organisateur/evenement", "Le dernier numéro doit suivre le premier", "err");
-  const { ticketPrice, ...rest } = parsed.data!;
+  const rest = parsed.data!;
   await write((db) => {
-    db.event = { ...db.event, ...rest, ticketPriceCents: Math.round(ticketPrice * 100), transport: lines(String(fd.get("transport") ?? "")) };
+    db.event = { ...db.event, ...rest, transport: lines(String(fd.get("transport") ?? "")) };
   });
   done("/organisateur/evenement", "Informations enregistrées");
 }

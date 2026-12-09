@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Organizers upload photos of prizes and vendors through server actions.
+  // Organizers upload photos of the caterer and dishes through server actions.
   experimental: { serverActions: { bodySizeLimit: "10mb" } },
   turbopack: {
     rules: {

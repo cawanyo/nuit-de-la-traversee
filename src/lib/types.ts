@@ -6,26 +6,6 @@ export type ProgrammeItem = {
   highlight?: boolean;
 };
 
-export type VendorCategory = "traiteur" | "cafeteria" | "cocktails" | "autre";
-
-export type Vendor = {
-  id: string;
-  name: string;
-  category: VendorCategory;
-  description: string;
-  offer: string[];
-  /** Uploaded or bundled photo; empty means the category's default photo. */
-  image: string;
-};
-
-export type Prize = {
-  id: string;
-  rank: number;
-  title: string;
-  description: string;
-  image?: string;
-};
-
 export type EventInfo = {
   name: string;
   subtitle: string;
@@ -41,12 +21,6 @@ export type EventInfo = {
   parking: string;
   contactEmail: string;
   contactPhone: string;
-  ticketPriceCents: number;
-  maxTicketsPerOrder: number;
-  /** Raffle tickets are numbered from firstTicket to lastTicket; that range is the whole stock. */
-  firstTicket: number;
-  lastTicket: number;
-  drawTime: string;
   capacity: number;
 };
 
@@ -66,19 +40,57 @@ export type Registration = {
   token?: string;
 };
 
-export type RaffleOrder = {
+export type Course = "entree" | "plat" | "dessert";
+
+/** The Village's caterer: one stand, one menu. */
+export type Caterer = {
+  name: string;
+  description: string;
+  /** Uploaded or bundled photo; empty means the default photo. */
+  image: string;
+  /** When false, the menu stays visible but the pre-order form is closed. */
+  preorderOpen: boolean;
+  /** Shown above the order form, e.g. when and where to collect. */
+  pickupNote: string;
+};
+
+export type Dish = {
+  id: string;
+  course: Course;
+  name: string;
+  description: string;
+  priceCents: number;
+  image?: string;
+  available: boolean;
+};
+
+/** A set menu: one dish per included course, at a fixed price. */
+export type Formula = {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  courses: Course[];
+  /** Dishes the guest may pick from; empty means every available dish of the included courses. */
+  dishIds: string[];
+  available: boolean;
+};
+
+export type PreorderLine =
+  | { kind: "dish"; dishId: string; name: string; course: Course; quantity: number; unitCents: number }
+  | { kind: "formula"; formulaId: string; name: string; quantity: 1; unitCents: number; choices: { course: Course; dishId: string; name: string }[] };
+
+export type Preorder = {
   id: string;
   createdAt: string;
   name: string;
   email: string;
-  quantity: number;
-  amountCents: number;
-  status: "en attente" | "payée" | "annulée";
-  provider: "stripe" | "demo";
-  providerRef?: string;
-  ticketNumbers: number[];
-  /** Secret part of the link to the tickets PDF. */
-  token?: string;
+  note?: string;
+  lines: PreorderLine[];
+  totalCents: number;
+  status: "confirmée" | "servie" | "annulée";
+  /** Secret part of the link to the receipt PDF. */
+  token: string;
 };
 
 export type Faq = { id: string; question: string; answer: string };
@@ -86,9 +98,10 @@ export type Faq = { id: string; question: string; answer: string };
 export type Db = {
   event: EventInfo;
   programme: ProgrammeItem[];
-  vendors: Vendor[];
-  prizes: Prize[];
+  caterer: Caterer;
+  menu: Dish[];
+  formulas: Formula[];
   faq: Faq[];
   registrations: Registration[];
-  raffleOrders: RaffleOrder[];
+  preorders: Preorder[];
 };

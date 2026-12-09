@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { read } from "@/lib/db";
-import { ticketStock } from "@/lib/raffle";
 import { formatDateTime, formatEuro, formatLongDate } from "@/lib/format";
-import { paymentsLive } from "@/lib/payments";
 import { AdminHeader, Empty, Stat } from "@/components/admin";
 
 // Reads live event data on each request; a short wait on navigation is expected.
@@ -29,13 +27,13 @@ function byDay<T extends { createdAt: string }>(items: T[], days: number, weight
 }
 
 export default async function Dashboard() {
-  const { event, registrations, raffleOrders, vendors, prizes } = await read();
+  const { event, registrations, preorders, menu, formulas } = await read();
   const confirmed = registrations.filter((r) => r.status === "confirmée");
   const people = confirmed.reduce((n, r) => n + r.guests, 0);
-  const paid = raffleOrders.filter((o) => o.status === "payée");
-  const tickets = ticketStock({ event, raffleOrders }).sold;
-  const revenue = paid.reduce((n, o) => n + o.amountCents, 0);
-  const pending = raffleOrders.filter((o) => o.status === "en attente").length;
+  const orders = preorders.filter((o) => o.status !== "annulée");
+  const toServe = orders.filter((o) => o.status === "confirmée").length;
+  const revenue = orders.reduce((n, o) => n + o.totalCents, 0);
+  const meals = orders.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.quantity, 0), 0);
   const fill = Math.round((people / event.capacity) * 100);
   const series = byDay(confirmed, 14, (r) => r.guests);
   const max = Math.max(1, ...series.map((s) => s.value));
@@ -46,19 +44,13 @@ export default async function Dashboard() {
       <AdminHeader
         title="Tableau de bord"
         sub={`${formatLongDate(event.date).replace(/^./, (c) => c.toUpperCase())}${daysLeft > 0 ? ` · J-${daysLeft}` : ""}`}
-      >
-        {!paymentsLive() && (
-          <span className="inline-flex items-center rounded-full border border-terracotta/50 px-3 py-1 text-sm text-terracotta-bright">
-            Paiements en mode démonstration
-          </span>
-        )}
-      </AdminHeader>
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Personnes inscrites" value={String(people)} detail={`${confirmed.length} inscriptions · ${fill} % de la salle`} href="/organisateur/inscriptions" />
-        <Stat label="Tickets vendus" value={String(tickets)} detail={`${paid.length} commandes payées${pending ? ` · ${pending} en attente` : ""}`} href="/organisateur/tombola" />
-        <Stat label="Recette tombola" value={formatEuro(revenue)} detail={`${formatEuro(event.ticketPriceCents)} le ticket`} href="/organisateur/tombola" />
-        <Stat label="Prestataires au Village" value={String(vendors.length)} detail={`${prizes.length} lots à la tombola`} href="/organisateur/prestataires" />
+        <Stat label="Pré-commandes" value={String(orders.length)} detail={`${toServe} à servir · ${meals} plats et formules`} href="/organisateur/precommandes" />
+        <Stat label="Montant pré-commandé" value={formatEuro(revenue)} detail="À encaisser sur place" href="/organisateur/precommandes" />
+        <Stat label="Menu du traiteur" value={String(menu.length)} detail={`plats · ${formulas.length} formules`} href="/organisateur/traiteur" />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

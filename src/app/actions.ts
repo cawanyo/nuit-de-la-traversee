@@ -1,13 +1,14 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { newId, read, write } from "@/lib/db";
+import { newId, write } from "@/lib/db";
 import { layoutMail, sendMail } from "@/lib/mail";
-import { formatLongDate, formatTime } from "@/lib/format";
-import { markOrderPaid, paymentsLive, siteUrl, startCheckout } from "@/lib/payments";
-import { ticketStock } from "@/lib/raffle";
+import { formatEuro, formatLongDate, formatTime } from "@/lib/format";
+import { priceCart, type CartInput } from "@/lib/menu";
+import { receiptPdf } from "@/lib/pdf";
+import type { Preorder } from "@/lib/types";
+import { siteUrl } from "@/lib/site";
 
 export type FormState = {
   ok?: boolean;
@@ -95,65 +96,59 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
   return { ok: true, message: reg.email, values: { firstName: reg.firstName, ref: reg.id.toUpperCase(), pdf } };
 }
 
-/* ───────── Tombola ───────── */
+/* ───────── Pré-commande au Village ───────── */
 
-const raffleSchema = z.object({
+const preorderSchema = z.object({
   name: text(80).min(2, "Indiquez votre nom."),
   email,
-  quantity: z.coerce.number().int().min(1, "Choisissez au moins un ticket."),
+  note: text(300).optional(),
 });
 
-export async function buyTickets(_: FormState, fd: FormData): Promise<FormState> {
-  const parsed = raffleSchema.safeParse(values(fd));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: values(fd) };
-  const { event } = await read();
-  const { name, email: mail, quantity } = parsed.data;
-  if (quantity > event.maxTicketsPerOrder)
-    return { errors: { quantity: `${event.maxTicketsPerOrder} tickets au maximum par commande.` }, values: values(fd) };
+export async function placePreorder(_: FormState, fd: FormData): Promise<FormState> {
+  if (fd.get("website")) return { ok: true }; // honeypot
+  const raw = values(fd);
+  const parsed = preorderSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: raw };
+  let cart: CartInput;
+  try {
+    cart = JSON.parse(String(fd.get("cart") ?? "{}"));
+  } catch {
+    return { message: "Votre panier n'a pas pu être lu. Rechargez la page.", values: raw };
+  }
 
-  const order = await write((db) => {
-    // Checked inside the write so two buyers can never take the same last tickets.
-    const { left } = ticketStock(db);
-    if (quantity > left) return { left };
-    const o = {
+  const result = await write((db) => {
+    if (!db.caterer.preorderOpen) return { error: "Les pré-commandes sont fermées." };
+    const priced = priceCart(cart, db.menu, db.formulas);
+    if ("error" in priced) return priced;
+    const order: Preorder = {
       id: newId(),
       createdAt: new Date().toISOString(),
-      name,
-      email: mail,
-      quantity,
-      amountCents: quantity * db.event.ticketPriceCents,
-      status: "en attente" as const,
-      provider: paymentsLive() ? ("stripe" as const) : ("demo" as const),
-      ticketNumbers: [],
+      name: parsed.data.name,
+      email: parsed.data.email,
+      note: parsed.data.note || undefined,
+      ...priced,
+      status: "confirmée",
       token: randomBytes(18).toString("base64url"),
     };
-    db.raffleOrders.push(o);
-    return o;
+    db.preorders.push(order);
+    return { order, event: db.event, caterer: db.caterer };
   });
-  if (!("id" in order))
-    return {
-      errors: { quantity: order.left === 0 ? "Tous les tickets sont vendus." : `Il reste ${order.left} ticket${order.left > 1 ? "s" : ""}.` },
-      values: values(fd),
-    };
+  if ("error" in result) return { message: result.error, values: raw };
 
-  let url: string;
-  try {
-    const checkout = await startCheckout({ id: order.id, email: order.email, quantity, unitCents: event.ticketPriceCents });
-    url = checkout.url;
-    if (checkout.ref) await write((db) => void (db.raffleOrders.find((o) => o.id === order.id)!.providerRef = checkout.ref));
-  } catch (e) {
-    console.error(e);
-    await write((db) => void (db.raffleOrders.find((o) => o.id === order.id)!.status = "annulée"));
-    return { message: "Le paiement n'a pas pu démarrer. Réessayez dans un instant.", values: values(fd) };
-  }
-  redirect(url);
-}
-
-/** Local demo only: stands in for the payment provider while Stripe is not configured. */
-export async function confirmDemoPayment(fd: FormData) {
-  if (paymentsLive()) redirect("/tombola");
-  const id = String(fd.get("orderId") ?? "");
-  const paid = await markOrderPaid(id, "demo");
-  if (!paid.ok) redirect("/tombola?complet=1");
-  redirect(`/tombola/merci?commande=${id}`);
+  const { order, event, caterer } = result;
+  const receipt = `/village/recu/${order.token}`;
+  const pdf = await receiptPdf(order, event, caterer);
+  const mail = layoutMail("Votre pré-commande est enregistrée", [
+    `Bonjour ${order.name},`,
+    `Votre pré-commande n° ${order.id.toUpperCase()} est enregistrée : ${formatEuro(order.totalCents)} à régler sur place.`,
+    caterer.pickupNote,
+    `Votre reçu est en pièce jointe, et ici : ${siteUrl()}${receipt}`,
+  ].filter(Boolean));
+  await sendMail({
+    to: order.email,
+    subject: "Votre pré-commande — Nuit de la Traversée",
+    ...mail,
+    attachments: [{ filename: `precommande-${order.id.toUpperCase()}.pdf`, content: pdf, contentType: "application/pdf" }],
+  });
+  return { ok: true, message: order.email, values: { name: order.name, ref: order.id.toUpperCase(), pdf: receipt, total: formatEuro(order.totalCents) } };
 }

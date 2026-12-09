@@ -32,18 +32,20 @@ async function movePhoto(src) {
   console.log(`  photo envoyée : ${name}`);
   return blob.url;
 }
-for (const v of db.vendors ?? []) v.image = await movePhoto(v.image);
-for (const p of db.prizes ?? []) if (p.image) p.image = await movePhoto(p.image);
+// Data from earlier versions of the site that is no longer used.
+for (const k of ["vendors", "prizes", "raffleOrders", "nextTicketNumber", "messages"]) delete db[k];
+if (db.caterer?.image) db.caterer.image = await movePhoto(db.caterer.image);
+for (const d of db.menu ?? []) if (d.image) d.image = await movePhoto(d.image);
 
 const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
 try {
   await sql`create table if not exists ndlt_store (id int primary key, data jsonb not null, updated_at timestamptz not null default now())`;
   const [row] = await sql`select data from ndlt_store where id = 1`;
   const online = row?.data;
-  const busy = online && ((online.registrations?.length ?? 0) > 0 || (online.raffleOrders?.length ?? 0) > 0);
+  const busy = online && ((online.registrations?.length ?? 0) > 0 || (online.preorders?.length ?? 0) > 0);
   if (busy && !force) {
     console.error(
-      `La base en ligne contient déjà ${online.registrations.length} inscription(s) et ${online.raffleOrders.length} commande(s). ` +
+      `La base en ligne contient déjà ${online.registrations.length} inscription(s) et ${online.preorders?.length ?? 0} pré-commande(s). ` +
         "Relancez avec --force pour les remplacer.",
     );
     process.exit(1);
@@ -51,8 +53,8 @@ try {
   await sql`insert into ndlt_store (id, data) values (1, ${sql.json(db)})
             on conflict (id) do update set data = excluded.data, updated_at = now()`;
   console.log(
-    `Import terminé : ${db.registrations?.length ?? 0} inscription(s), ${db.raffleOrders?.length ?? 0} commande(s), ` +
-      `${db.vendors?.length ?? 0} prestataire(s), ${db.prizes?.length ?? 0} lot(s).`,
+    `Import terminé : ${db.registrations?.length ?? 0} inscription(s), ${db.preorders?.length ?? 0} pré-commande(s), ` +
+      `${db.menu?.length ?? 0} plat(s), ${db.formulas?.length ?? 0} formule(s).`,
   );
 } finally {
   await sql.end();
