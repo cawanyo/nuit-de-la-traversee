@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { read } from "@/lib/db";
 import { formatEuro } from "@/lib/format";
 import { CATERER_PHOTO, formulaOrderable } from "@/lib/menu";
@@ -34,6 +35,9 @@ export default async function VillagePage() {
             Pré-commander{from !== null ? ` · formules dès ${formatEuro(from)}` : ""}
           </a>
         )}
+        <Link href="/village/commande" className="btn btn-ghost">
+          Modifier ma commande
+        </Link>
       </PageIntro>
       <div className="border-t border-line">
         <PreorderForm menu={dishes} formulas={sets} open={caterer.preorderOpen} pickupNote={caterer.pickupNote} />

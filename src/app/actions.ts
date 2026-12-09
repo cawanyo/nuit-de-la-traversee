@@ -1,8 +1,9 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { newId, write } from "@/lib/db";
+import { newId, read, write } from "@/lib/db";
 import { layoutMail, sendMail } from "@/lib/mail";
 import { formatEuro, formatLongDate, formatTime } from "@/lib/format";
 import { priceCart, type CartInput } from "@/lib/menu";
@@ -104,6 +105,9 @@ const preorderSchema = z.object({
   note: text(300).optional(),
 });
 
+/** Where a guest changes or cancels an order: only the order number is needed. */
+const MANAGE = "/village/commande";
+
 export async function placePreorder(_: FormState, fd: FormData): Promise<FormState> {
   if (fd.get("website")) return { ok: true }; // honeypot
   const raw = values(fd);
@@ -115,40 +119,95 @@ export async function placePreorder(_: FormState, fd: FormData): Promise<FormSta
   } catch {
     return { message: "Votre panier n'a pas pu être lu. Rechargez la page.", values: raw };
   }
+  // Present when the guest edits an existing order.
+  const token = String(fd.get("token") ?? "");
 
   const result = await write((db) => {
-    if (!db.caterer.preorderOpen) return { error: "Les pré-commandes sont fermées." };
+    if (!db.caterer.preorderOpen) return { error: "Les pré-commandes sont fermées : la commande ne peut plus être modifiée." };
     const priced = priceCart(cart, db.menu, db.formulas);
     if ("error" in priced) return priced;
+    const details = { name: parsed.data.name, email: parsed.data.email, note: parsed.data.note || undefined, ...priced };
+    if (token) {
+      const existing = db.preorders.find((o) => o.token === token);
+      if (!existing || existing.status === "annulée") return { error: "Cette commande a été supprimée." };
+      if (existing.status === "servie") return { error: "Cette commande a déjà été servie : elle ne peut plus être modifiée." };
+      Object.assign(existing, details, { updatedAt: new Date().toISOString() });
+      return { order: existing, event: db.event, caterer: db.caterer, changed: true };
+    }
     const order: Preorder = {
       id: newId(),
       createdAt: new Date().toISOString(),
-      name: parsed.data.name,
-      email: parsed.data.email,
-      note: parsed.data.note || undefined,
-      ...priced,
+      ...details,
       status: "confirmée",
       token: randomBytes(18).toString("base64url"),
     };
     db.preorders.push(order);
-    return { order, event: db.event, caterer: db.caterer };
+    return { order, event: db.event, caterer: db.caterer, changed: false };
   });
   if ("error" in result) return { message: result.error, values: raw };
 
-  const { order, event, caterer } = result;
+  const { order, event, caterer, changed } = result;
+  const ref = order.id.toUpperCase();
   const receipt = `/village/recu/${order.token}`;
   const pdf = await receiptPdf(order, event, caterer);
-  const mail = layoutMail("Votre pré-commande est enregistrée", [
+  const mail = layoutMail(changed ? "Votre pré-commande est modifiée" : "Votre pré-commande est enregistrée", [
     `Bonjour ${order.name},`,
-    `Votre pré-commande n° ${order.id.toUpperCase()} est enregistrée : ${formatEuro(order.totalCents)} à régler sur place.`,
+    changed
+      ? `Votre pré-commande n° ${ref} est modifiée : ${formatEuro(order.totalCents)} à régler sur place. Ce reçu remplace le précédent.`
+      : `Votre pré-commande n° ${ref} est enregistrée : ${formatEuro(order.totalCents)} à régler sur place.`,
     caterer.pickupNote,
     `Votre reçu est en pièce jointe, et ici : ${siteUrl()}${receipt}`,
+    `Pour modifier ou supprimer votre commande, entrez son numéro (${ref}) sur ${siteUrl()}${MANAGE}`,
   ].filter(Boolean));
   await sendMail({
     to: order.email,
-    subject: "Votre pré-commande — Nuit de la Traversée",
+    subject: changed ? "Pré-commande modifiée — Nuit de la Traversée" : "Votre pré-commande — Nuit de la Traversée",
     ...mail,
-    attachments: [{ filename: `precommande-${order.id.toUpperCase()}.pdf`, content: pdf, contentType: "application/pdf" }],
+    attachments: [{ filename: `precommande-${ref}.pdf`, content: pdf, contentType: "application/pdf" }],
   });
-  return { ok: true, message: order.email, values: { name: order.name, ref: order.id.toUpperCase(), pdf: receipt, total: formatEuro(order.totalCents) } };
+  return { ok: true, message: order.email, values: { name: order.name, ref, pdf: receipt, total: formatEuro(order.totalCents), changed: changed ? "1" : "" } };
+}
+
+/** "n° ac15 b857", "#AC15B857"… → "ac15b857". */
+const orderNumber = (v: FormDataEntryValue | null) =>
+  String(v ?? "")
+    .toLowerCase()
+    .replace(/n°|#|\s|-/g, "");
+
+/** Finds an order by its number and opens its edit page. */
+export async function findPreorder(_: FormState, fd: FormData): Promise<FormState> {
+  const id = orderNumber(fd.get("number"));
+  const back = { values: { number: String(fd.get("number") ?? "") } };
+  if (!/^[0-9a-f]{8}$/.test(id)) return { ...back, errors: { number: "Le numéro a 8 caractères, par exemple AC15B857. Il figure sur votre reçu." } };
+  const { preorders } = await read();
+  const order = preorders.find((o) => o.id === id);
+  if (!order || order.status === "annulée") return { ...back, errors: { number: "Aucune commande en cours avec ce numéro." } };
+  if (order.status === "servie") return { ...back, errors: { number: "Cette commande a déjà été servie." } };
+  redirect(`${MANAGE}/${order.token}`);
+}
+
+/** The guest deletes their own order. It stays in the organizers' list as cancelled. */
+export async function cancelOwnPreorder(_: FormState, fd: FormData): Promise<FormState> {
+  const token = String(fd.get("token") ?? "");
+  const result = await write((db) => {
+    const o = db.preorders.find((x) => x.token === token);
+    if (!o || o.status === "annulée") return { error: "Cette commande a déjà été supprimée." };
+    if (o.status === "servie") return { error: "Cette commande a déjà été servie." };
+    o.status = "annulée";
+    o.updatedAt = new Date().toISOString();
+    return { order: o };
+  });
+  if ("error" in result) return { message: result.error };
+  const { order } = result;
+  const ref = order.id.toUpperCase();
+  await sendMail({
+    to: order.email,
+    subject: "Pré-commande supprimée — Nuit de la Traversée",
+    ...layoutMail("Votre pré-commande est supprimée", [
+      `Bonjour ${order.name},`,
+      `Votre pré-commande n° ${ref} est supprimée. Vous n'avez rien à régler.`,
+      `Vous pouvez en passer une nouvelle sur ${siteUrl()}/village`,
+    ]),
+  });
+  return { ok: true, values: { ref } };
 }

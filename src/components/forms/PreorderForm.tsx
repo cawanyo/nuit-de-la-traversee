@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { placePreorder, type FormState } from "@/app/actions";
+import Link from "next/link";
+import { cancelOwnPreorder, placePreorder, type FormState } from "@/app/actions";
 import { COURSES, COURSE_LABEL, COURSE_PLURAL, MAX_FORMULAS, MAX_PER_LINE, formulaChoices, type CartInput } from "@/lib/menu";
-import type { Course, Dish, Formula } from "@/lib/types";
+import type { Course, Dish, Formula, Preorder } from "@/lib/types";
 import { Icon } from "../Icon";
 import { Field, Honeypot, SubmitButton } from "./Field";
 
@@ -13,24 +14,59 @@ const local = (src: string) => src.startsWith("/media/") || src.startsWith("http
 
 type Picked = { key: number; formulaId: string; choices: Partial<Record<Course, string>> };
 
-export function PreorderForm({ menu, formulas, open, pickupNote }: { menu: Dish[]; formulas: Formula[]; open: boolean; pickupNote: string }) {
+/** The order being edited, as a cart. Items no longer on the menu are left out and reported. */
+function fromOrder(order: Preorder, menu: Dish[], formulas: Formula[]) {
+  const qty: Record<string, number> = {};
+  const picked: Picked[] = [];
+  let dropped = false;
+  for (const l of order.lines) {
+    if (l.kind === "dish") {
+      if (menu.some((d) => d.id === l.dishId)) qty[l.dishId] = (qty[l.dishId] ?? 0) + l.quantity;
+      else dropped = true;
+    } else {
+      const f = formulas.find((x) => x.id === l.formulaId);
+      const choices = Object.fromEntries(l.choices.map((c) => [c.course, c.dishId])) as Partial<Record<Course, string>>;
+      if (f && f.courses.every((c) => formulaChoices(f, c, menu).some((d) => d.id === choices[c]))) picked.push({ key: picked.length + 1, formulaId: f.id, choices });
+      else dropped = true;
+    }
+  }
+  return { qty, picked, dropped };
+}
+
+export function PreorderForm({
+  menu,
+  formulas,
+  open,
+  pickupNote,
+  order,
+}: {
+  menu: Dish[];
+  formulas: Formula[];
+  open: boolean;
+  pickupNote: string;
+  /** Set when the guest edits an existing order. */
+  order?: Preorder;
+}) {
+  const [start] = useState(() => (order ? fromOrder(order, menu, formulas) : { qty: {}, picked: [], dropped: false }));
   const [state, action] = useActionState<FormState, FormData>(placePreorder, {});
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [picked, setPicked] = useState<Picked[]>([]);
+  const [cancelState, cancelAction, cancelling] = useActionState<FormState, FormData>(cancelOwnPreorder, {});
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [qty, setQty] = useState<Record<string, number>>(start.qty);
+  const [picked, setPicked] = useState<Picked[]>(start.picked);
   const [draft, setDraft] = useState<Record<string, Partial<Record<Course, string>>>>({});
   const [draftError, setDraftError] = useState<string | null>(null);
   const [panelInView, setPanelInView] = useState(false);
-  const nextKey = useRef(1);
+  const nextKey = useRef(start.picked.length + 1);
   const doneRef = useRef<HTMLDivElement>(null);
-  const v = state.values ?? {};
+  const v = state.values ?? (order ? { name: order.name, email: order.email, note: order.note ?? "" } : {});
   const e = state.errors ?? {};
 
   useEffect(() => {
-    if (state.ok) {
+    if (state.ok || cancelState.ok) {
       doneRef.current?.focus();
       doneRef.current?.scrollIntoView({ block: "start" });
     }
-  }, [state.ok]);
+  }, [state.ok, cancelState.ok]);
 
   // The mobile order bar hides once the order panel itself is on screen.
   useEffect(() => {
@@ -67,14 +103,36 @@ export function PreorderForm({ menu, formulas, open, pickupNote }: { menu: Dish[
     setDraft((d) => ({ ...d, [f.id]: {} }));
   }
 
+  if (cancelState.ok) {
+    return (
+      <div ref={doneRef} tabIndex={-1} className="wrap grid scroll-mt-28 gap-6 py-[clamp(4rem,10vh,6rem)] outline-none" role="status">
+        <h2 className="display text-title text-cream">Commande supprimée.</h2>
+        <p className="max-w-xl text-sand">
+          La pré-commande n° <span className="num text-champagne">{cancelState.values?.ref}</span> est supprimée : vous
+          n&apos;avez rien à régler. Une confirmation part par email.
+        </p>
+        <Link href="/village" className="btn btn-primary w-fit">
+          Passer une nouvelle commande
+        </Link>
+      </div>
+    );
+  }
+
   if (state.ok && v.pdf) {
     return (
       <div ref={doneRef} tabIndex={-1} className="wrap grid scroll-mt-28 gap-6 py-[clamp(4rem,10vh,6rem)] outline-none" role="status">
         <div className="grid gap-2">
-          <h2 className="display text-title text-cream">C&apos;est commandé, {v.name}.</h2>
+          <h2 className="display text-title text-cream">{v.changed ? <>C&apos;est modifié, {v.name}.</> : <>C&apos;est commandé, {v.name}.</>}</h2>
           <p className="max-w-xl text-sand">
             Pré-commande n° <span className="num text-champagne">{v.ref}</span>, {v.total} à régler sur place. Votre reçu part
             aussi à <span className="text-cream">{state.message}</span>.
+          </p>
+          <p className="max-w-xl text-sm text-muted">
+            Gardez ce numéro : il suffit pour{" "}
+            <Link href="/village/commande" className="link">
+              modifier ou supprimer votre commande
+            </Link>
+            .
           </p>
         </div>
         <object data={v.pdf} type="application/pdf" aria-label={`Reçu de la pré-commande ${v.ref}`} className="aspect-[1/1.414] w-full max-w-md rounded-[2px] border border-line bg-ink-2">
@@ -211,9 +269,21 @@ export function PreorderForm({ menu, formulas, open, pickupNote }: { menu: Dish[
           <form action={action} noValidate className="panel grid gap-6 p-6">
             <Honeypot />
             <input type="hidden" name="cart" value={JSON.stringify(cart)} />
+            {order && <input type="hidden" name="token" value={order.token} />}
             <h2 id="t-commande" className="display text-3xl text-cream">
-              Ma pré-commande
+              {order ? (
+                <>
+                  Commande <span className="num text-champagne">n° {order.id.toUpperCase()}</span>
+                </>
+              ) : (
+                "Ma pré-commande"
+              )}
             </h2>
+            {start.dropped && (
+              <p role="status" className="border border-terracotta/40 bg-terracotta/5 p-4 text-sm text-cream">
+                Certains éléments de votre commande ne sont plus proposés et ont été retirés.
+              </p>
+            )}
             {empty ? (
               <p className="text-sand">Ajoutez une formule ou des plats à la carte.</p>
             ) : (
@@ -261,10 +331,10 @@ export function PreorderForm({ menu, formulas, open, pickupNote }: { menu: Dish[
             {pickupNote && <p className="text-sm text-muted">{pickupNote}</p>}
             {empty ? (
               <button type="button" disabled className="btn btn-primary opacity-50">
-                Valider ma pré-commande
+                {order ? "Enregistrer les modifications" : "Valider ma pré-commande"}
               </button>
             ) : (
-              <SubmitButton pendingLabel="Envoi en cours">Valider ma pré-commande</SubmitButton>
+              <SubmitButton pendingLabel="Envoi en cours">{order ? "Enregistrer les modifications" : "Valider ma pré-commande"}</SubmitButton>
             )}
           </form>
         ) : (
@@ -274,6 +344,33 @@ export function PreorderForm({ menu, formulas, open, pickupNote }: { menu: Dish[
             </h2>
             <p className="text-sand">Le menu reste servi sur place pendant la soirée.</p>
           </div>
+        )}
+        {order && (
+          <form action={cancelAction} className="mt-4 grid gap-3 border border-line p-6">
+            <input type="hidden" name="token" value={order.token} />
+            {cancelState.message && (
+              <p role="alert" className="text-sm text-cream">
+                {cancelState.message}
+              </p>
+            )}
+            {confirmDelete ? (
+              <>
+                <p className="text-sand">Supprimer la commande n° {order.id.toUpperCase()} ? Elle ne pourra pas être rétablie.</p>
+                <div className="flex flex-wrap gap-3">
+                  <button disabled={cancelling} className="btn btn-primary !bg-danger !text-ink">
+                    {cancelling ? "Suppression…" : "Oui, supprimer"}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(false)} className="btn btn-ghost">
+                    Garder ma commande
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" onClick={() => setConfirmDelete(true)} className="btn btn-ghost w-fit !text-danger">
+                <Icon name="trash" size={16} /> Supprimer ma commande
+              </button>
+            )}
+          </form>
         )}
       </aside>
 

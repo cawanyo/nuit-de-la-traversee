@@ -83,6 +83,8 @@ export type PreorderLine =
 export type Preorder = {
   id: string;
   createdAt: string;
+  /** Last change made by the guest. */
+  updatedAt?: string;
   name: string;
   email: string;
   note?: string;

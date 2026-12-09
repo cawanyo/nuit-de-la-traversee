@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { formatLongDate, formatTime } from "./format";
 import type { Caterer, EventInfo, Preorder, Registration } from "./types";
 import { COURSE_LABEL } from "./menu";
+import { siteUrl } from "./site";
 
 const INK = rgb(0.04, 0.035, 0.03);
 const MUTED = rgb(0.42, 0.39, 0.35);
@@ -174,6 +175,8 @@ export async function receiptPdf(order: Preorder, event: EventInfo, caterer: Cat
   drawQr(page, `NDLT-C-${number}`, L, y, size);
   const note = wrap(caterer.pickupNote || "Présentez ce reçu au stand du traiteur.", sans, 9.5, R - L - size - 20);
   note.forEach((t, i) => page.drawText(t, { x: L + size + 20, y: y - 14 - i * 13, size: 9.5, font: sans, color: MUTED }));
+  const change = wrap(`Modifier ou supprimer : ${siteUrl().replace(/^https?:\/\//, "")}/village/commande, avec le numéro ${number}.`, sans, 8.5, R - L - size - 20);
+  change.forEach((t, i) => page.drawText(t, { x: L + size + 20, y: y - 14 - (note.length + 1) * 13 - i * 12, size: 8.5, font: sans, color: MUTED }));
 
   return doc.save();
 }
