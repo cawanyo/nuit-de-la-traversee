@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { formatLongDate, formatTime } from "@/lib/format";
 import { Wordmark } from "./Wordmark";
 
 export async function SiteFooter() {
-  const { event } = await read();
+  const { event } = await readContent();
   return (
     <footer className="border-t border-line bg-ink">
       <div className="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr] md:py-20">

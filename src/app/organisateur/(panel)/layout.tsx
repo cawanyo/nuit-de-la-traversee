@@ -14,11 +14,15 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-30 border-b border-line bg-ink/95 backdrop-blur-xl lg:h-dvh lg:border-b-0 lg:border-r">
-        <div className="flex h-full flex-col gap-6 px-4 py-4 lg:py-6">
-          <div className="flex items-center justify-between gap-4">
+      {/* On phones only the section links stay pinned; the logo row scrolls away to free the screen. */}
+      <aside className="max-lg:contents lg:sticky lg:top-0 lg:z-30 lg:h-dvh lg:border-r lg:border-line lg:bg-ink/95 lg:backdrop-blur-xl">
+        <div className="max-lg:contents lg:flex lg:h-full lg:flex-col lg:gap-6 lg:px-4 lg:py-6">
+          <div className="flex items-center justify-between gap-4 max-lg:px-5 max-lg:py-3">
             <Link href="/organisateur" className="flex min-h-11 items-center">
               <Wordmark />
+            </Link>
+            <Link href="/" aria-label="Voir le site" className="grid size-11 shrink-0 place-items-center text-sand transition-colors hover:text-cream lg:hidden">
+              <Icon name="external" size={20} />
             </Link>
           </div>
           <AdminNav />

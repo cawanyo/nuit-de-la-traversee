@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { CATERER_PHOTO, formulaOrderable } from "@/lib/menu";
 import { formatEuro, formatLongDate, formatShortDate, formatTime } from "@/lib/format";
 import { Hero } from "@/components/hero/Hero";
@@ -11,7 +11,7 @@ import { Photo } from "@/components/ui";
 export const instant = false;
 
 export default async function Home() {
-  const { event, programme, caterer, menu, formulas } = await read();
+  const { event, programme, caterer, menu, formulas } = await readContent();
   const keyMoments = programme.filter((p) => ["20:30", "23:30", "23:59", "00:00", "00:30"].includes(p.time));
   const sets = formulas.filter((f) => formulaOrderable(f, menu)).slice(0, 3);
 
@@ -28,7 +28,7 @@ export default async function Home() {
 
       {/* Minuit: the moment the whole night turns on */}
       <section className="relative border-t border-line py-[clamp(5rem,12vh,8rem)]">
-        <div className="wrap grid gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-20">
+        <div className="wrap grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-20">
           <div className="grid content-start gap-8">
             <h2 className="display text-title text-cream">
               Le programme de la nuit, <em className="italic text-champagne">jusqu&apos;à minuit</em> et au-delà
@@ -62,9 +62,9 @@ export default async function Home() {
 
       {/* Village des Saveurs */}
       <section className="border-t border-line bg-ink-1 py-[clamp(5rem,12vh,8rem)]">
-        <div className="wrap grid items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-20">
+        <div className="wrap grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-20">
           <Photo src={caterer.image || CATERER_PHOTO} alt={caterer.name} ratio="4/3" sizes="(min-width: 1024px) 50vw, 100vw" />
-          <div className="grid gap-8">
+          <div className="grid min-w-0 gap-8">
             <h2 className="display text-title text-cream">
               Le Village des Saveurs, <em className="italic text-champagne">votre repas réservé</em>
             </h2>
@@ -82,8 +82,14 @@ export default async function Home() {
                 ))}
               </ul>
             )}
-            <Link href="/village" className="btn btn-primary w-fit">
-              {caterer.preorderOpen ? "Voir le menu et pré-commander" : "Voir le menu"} <Icon name="arrow" size={16} />
+            <Link href="/village" className="btn btn-primary w-full px-4 tracking-[0.16em] sm:w-fit sm:px-6 sm:tracking-[0.24em]">
+              {caterer.preorderOpen ? (
+                <span>
+                  Voir le menu et <span className="whitespace-nowrap">pré-commander</span>
+                </span>
+              ) : (
+                "Voir le menu"
+              )} <Icon name="arrow" size={16} />
             </Link>
           </div>
         </div>

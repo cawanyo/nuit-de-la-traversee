@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { formatLongDate, formatTime } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { PageIntro, Photo } from "@/components/ui";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProgrammePage() {
-  const { event, programme } = await read();
+  const { event, programme } = await readContent();
   const before = programme.filter((p) => p.time >= "12:00" && p.time < "23:59");
   const midnight = programme.filter((p) => p.highlight);
   const after = programme.filter((p) => p.time < "12:00" && !p.highlight);

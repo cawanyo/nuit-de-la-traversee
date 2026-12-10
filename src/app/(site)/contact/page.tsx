@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { Icon } from "@/components/Icon";
 
 // Reads live event data on each request; a short wait on navigation is expected.
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ContactPage() {
-  const { faq, event } = await read();
+  const { faq, event } = await readContent();
   return (
     <>
       <section className="relative pt-[calc(var(--header-h)+clamp(3rem,8vh,5rem))] pb-[clamp(4rem,10vh,6rem)]">

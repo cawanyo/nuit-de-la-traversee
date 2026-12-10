@@ -92,6 +92,11 @@ p {
 }
 
 @layer components {
+  /* A wrap that is a grid gets one column that may shrink, so nothing pushes it wider than a small phone. */
+  .wrap.grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .wrap {
     width: var(--wrap);
     margin-inline: auto;
@@ -131,6 +136,7 @@ p {
     letter-spacing: 0.24em;
     text-transform: uppercase;
     white-space: nowrap;
+    max-width: 100%;
     border-radius: 2px;
     transform: translateY(var(--btn-y));
     transition:
@@ -317,5 +323,19 @@ p {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Small phones (under 400 px): long button labels wrap onto two lines instead of overflowing.
+   Kept in the components layer so a button's own utility classes still win. */
+@layer components {
+  @media (max-width: 399.98px) {
+    .btn {
+      white-space: normal;
+      text-align: center;
+      letter-spacing: 0.16em;
+      padding-block: 0.6rem;
+      padding-inline: 1rem;
+    }
   }
 }

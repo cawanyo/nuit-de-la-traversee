@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { formatLongDate, formatTime, isPlaceholder } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { Placeholder } from "@/components/ui";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function InfosPage() {
-  const { event } = await read();
+  const { event } = await readContent();
   const addressKnown = !isPlaceholder(event.street) && !isPlaceholder(event.city);
   const mapUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(`${event.street}, ${event.city}`)}`;
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { formatEuro } from "@/lib/format";
 import { CATERER_PHOTO, formulaOrderable } from "@/lib/menu";
 import { PageIntro, Photo } from "@/components/ui";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function VillagePage() {
-  const { caterer, menu, formulas } = await read();
+  const { caterer, menu, formulas } = await readContent();
   const dishes = menu.filter((d) => d.available);
   const sets = formulas.filter((f) => formulaOrderable(f, menu));
   const from = sets.length ? Math.min(...sets.map((f) => f.priceCents)) : null;

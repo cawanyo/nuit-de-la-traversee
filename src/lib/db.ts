@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import postgres from "postgres";
 import type { Db, Dish } from "./types";
 import { seed } from "./seed";
@@ -136,9 +137,30 @@ export async function read(): Promise<Db> {
   return backend() === "pg" ? pgRead() : fileRead();
 }
 
+/** What visitors see: everything but registrations and orders, plus the seats already taken. */
+export type Content = Pick<Db, "event" | "programme" | "caterer" | "menu" | "formulas" | "faq"> & { seatsTaken: number };
+
+const CONTENT = "content";
+
+/**
+ * The public content, cached so public pages are served without a database round trip.
+ * Every write expires it, so an organizer's change shows on the next visit.
+ */
+export async function readContent(): Promise<Content> {
+  "use cache";
+  cacheTag(CONTENT);
+  cacheLife("hours");
+  const db = backend() === "pg" ? await pgRead() : await fileRead();
+  const seatsTaken = db.registrations.filter((r) => r.status === "confirmée").reduce((n, r) => n + r.guests, 0);
+  const { event, programme, caterer, menu, formulas, faq } = db;
+  return { event, programme, caterer, menu, formulas, faq, seatsTaken };
+}
+
 /** Run a mutation in order with every other write, then persist it. */
-export function write<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
-  return backend() === "pg" ? pgWrite(fn) : fileWrite(fn);
+export async function write<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+  const result = await (backend() === "pg" ? pgWrite(fn) : fileWrite(fn));
+  revalidateTag(CONTENT, { expire: 0 });
+  return result;
 }
 
 export const newId = () => randomUUID().slice(0, 8);

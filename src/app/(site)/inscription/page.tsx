@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { read } from "@/lib/db";
+import { readContent } from "@/lib/db";
 import { formatLongDate, formatTime } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { RegistrationForm } from "@/components/forms/RegistrationForm";
@@ -13,9 +13,8 @@ export const metadata: Metadata = {
 };
 
 export default async function InscriptionPage() {
-  const { event, registrations } = await read();
-  const taken = registrations.filter((r) => r.status === "confirmée").reduce((n, r) => n + r.guests, 0);
-  const left = Math.max(0, event.capacity - taken);
+  const { event, seatsTaken } = await readContent();
+  const left = Math.max(0, event.capacity - seatsTaken);
 
   return (
     <section className="relative pt-[calc(var(--header-h)+clamp(3rem,8vh,5rem))] pb-[clamp(4rem,10vh,7rem)]">

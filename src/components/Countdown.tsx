@@ -35,11 +35,11 @@ export function Countdown({ date }: { date: string }) {
   return (
     <div role="timer" aria-label="Temps restant avant minuit" className="grid grid-cols-4 gap-px overflow-hidden rounded-[3px] border border-line bg-line">
       {cells.map(([label, v]) => (
-        <div key={label} className="grid gap-1 bg-ink-1 px-3 py-5 text-center sm:px-5">
+        <div key={label} className="grid gap-1 bg-ink-1 px-1 py-5 text-center sm:px-5">
           <span className="display num text-[clamp(2.25rem,5vw,3.5rem)] leading-none text-cream" aria-hidden={label === "secondes"}>
             {v === undefined ? "––" : String(v).padStart(2, "0")}
           </span>
-          <span className="caps text-[0.6rem] text-muted">{label}</span>
+          <span className="caps text-[0.6rem] tracking-[0.14em] text-muted sm:tracking-[0.28em]">{label}</span>
         </div>
       ))}
     </div>
