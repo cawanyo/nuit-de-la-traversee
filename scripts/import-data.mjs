@@ -35,7 +35,7 @@ async function movePhoto(src) {
 // Data from earlier versions of the site that is no longer used.
 for (const k of ["vendors", "prizes", "raffleOrders", "nextTicketNumber", "messages"]) delete db[k];
 if (db.caterer?.image) db.caterer.image = await movePhoto(db.caterer.image);
-for (const d of db.menu ?? []) if (d.image) d.image = await movePhoto(d.image);
+for (const d of db.menu ?? []) delete d.image; // dishes no longer carry photos
 
 const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
 try {

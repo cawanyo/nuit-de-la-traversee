@@ -117,8 +117,7 @@ export async function saveDish(fd: FormData) {
   if (price === null) done(MENU, "Prix invalide, par exemple 12 ou 12,50", "err");
   const { menu } = await read();
   const existing = menu.find((d) => d.id === id);
-  const image = await nextPhoto(fd, existing?.image, MENU);
-  const data = { name, course, description: s(fd, "description"), priceCents: price!, available: fd.get("available") === "on", image: image || undefined };
+  const data = { name, course, description: s(fd, "description"), priceCents: price!, available: fd.get("available") === "on" };
   await write((db) => {
     const d = db.menu.find((x) => x.id === id);
     if (d) Object.assign(d, data);
@@ -130,8 +129,6 @@ export async function saveDish(fd: FormData) {
 export async function deleteDish(fd: FormData) {
   await requireAdmin();
   const id = s(fd, "id");
-  const { menu } = await read();
-  await removeUpload(menu.find((d) => d.id === id)?.image);
   await write((db) => {
     db.menu = db.menu.filter((d) => d.id !== id);
     for (const f of db.formulas) f.dishIds = f.dishIds.filter((x) => x !== id);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import postgres from "postgres";
-import type { Db } from "./types";
+import type { Db, Dish } from "./types";
 import { seed } from "./seed";
 
 /*
@@ -30,6 +30,8 @@ function normalize(stored: Partial<Db>): Db {
     caterer: { ...base.caterer, ...stored.caterer },
   } as Db & Record<string, unknown>;
   for (const k of RETIRED) delete db[k];
+  // Dishes no longer carry photos.
+  for (const d of db.menu as (Dish & { image?: string })[]) delete d.image;
   for (const k of RETIRED_EVENT) delete (db.event as unknown as Record<string, unknown>)[k];
   return db;
 }

@@ -60,7 +60,6 @@ export type Dish = {
   name: string;
   description: string;
   priceCents: number;
-  image?: string;
   available: boolean;
 };
 

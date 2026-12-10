@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { cancelOwnPreorder, placePreorder, type FormState } from "@/app/actions";
@@ -10,7 +9,6 @@ import { Icon } from "../Icon";
 import { Field, Honeypot, SubmitButton } from "./Field";
 
 const euro = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100).replace(",00", "");
-const local = (src: string) => src.startsWith("/media/") || src.startsWith("http");
 
 type Picked = { key: number; formulaId: string; choices: Partial<Record<Course, string>> };
 
@@ -233,9 +231,6 @@ export function PreorderForm({
                     const n = qty[d.id] ?? 0;
                     return (
                       <li key={d.id} className="flex items-center gap-3 border-b border-line py-4 sm:gap-4">
-                        {d.image && (
-                          <Image src={d.image} alt="" width={72} height={72} unoptimized={local(d.image)} className="size-16 shrink-0 rounded-[2px] object-cover sm:size-[4.5rem]" />
-                        )}
                         <div className="min-w-0 flex-1">
                           <p className="text-cream">{d.name}</p>
                           {d.description && <p className="text-sm text-muted">{d.description}</p>}

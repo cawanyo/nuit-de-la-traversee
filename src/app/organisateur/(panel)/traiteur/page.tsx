@@ -1,6 +1,6 @@
 import { read } from "@/lib/db";
 import { formatEuro } from "@/lib/format";
-import { CATERER_PHOTO, COURSES, COURSE_LABEL, COURSE_PLURAL } from "@/lib/menu";
+import { CATERER_PHOTO, COURSES, COURSE_LABEL, COURSE_PLURAL, formulaHiddenReason } from "@/lib/menu";
 import type { Dish, Formula } from "@/lib/types";
 import { AdminHeader } from "@/components/admin";
 import { Icon } from "@/components/Icon";
@@ -84,8 +84,8 @@ export default async function TraiteurAdmin() {
           Les formules
         </h2>
         <p className="mb-6 mt-2 text-sand">
-          Cochez les parties du repas comprises. Le client choisit un plat par partie, parmi les plats cochés ; si aucun plat
-          n&apos;est coché, tous ceux de la partie sont proposés.
+          Cochez les parties du repas comprises. Le client choisit un plat par partie, parmi les plats cochés dans cette
+          partie ; si aucun plat n&apos;y est coché, tous ses plats disponibles sont proposés.
         </p>
         <div className="grid gap-4">
           {formulas.map((f) => (
@@ -110,9 +110,8 @@ export default async function TraiteurAdmin() {
 function DishForm({ dish }: { dish?: Dish }) {
   const k = dish?.id ?? "new-dish";
   return (
-    <form action={saveDish} className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+    <form action={saveDish}>
       <input type="hidden" name="id" value={dish?.id ?? ""} />
-      <PhotoField key={dish?.image ?? "none"} current={dish?.image} label="Photo (facultative)" />
       <div className="grid content-start gap-5">
         <div className="grid gap-5 md:grid-cols-[minmax(0,1.6fr)_10rem_8rem]">
           <div className="field">
@@ -157,8 +156,14 @@ function DishForm({ dish }: { dish?: Dish }) {
 
 function FormulaForm({ formula, menu }: { formula?: Formula; menu: Dish[] }) {
   const k = formula?.id ?? "new-formula";
+  const hidden = formula ? formulaHiddenReason(formula, menu) : null;
   return (
     <form action={saveFormula} className="grid gap-5">
+      {hidden && (
+        <p role="status" className="border border-terracotta/50 bg-terracotta/10 p-4 text-sm text-cream">
+          {hidden}
+        </p>
+      )}
       <input type="hidden" name="id" value={formula?.id ?? ""} />
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_8rem]">
         <div className="field">

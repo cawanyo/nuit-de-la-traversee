@@ -7,9 +7,24 @@ export const COURSE_PLURAL: Record<Course, string> = { entree: "Entrées", plat:
 /** The photo shown for the caterer when none was uploaded. */
 export const CATERER_PHOTO = "/img/village/traiteur.jpg";
 
-/** Dishes a guest may pick for one course of a formula. */
+/**
+ * Dishes a guest may pick for one course of a formula. Each course is read on its own: dishes
+ * ticked in that course limit the choice, and none ticked there means every dish of the course.
+ */
 export function formulaChoices(f: Formula, course: Course, menu: Dish[]): Dish[] {
-  return menu.filter((d) => d.available && d.course === course && (f.dishIds.length === 0 || f.dishIds.includes(d.id)));
+  const ofCourse = menu.filter((d) => d.course === course);
+  const ticked = ofCourse.filter((d) => f.dishIds.includes(d.id));
+  return (ticked.length ? ticked : ofCourse).filter((d) => d.available);
+}
+
+/** Why a formula is not shown on the site, or null when it is. */
+export function formulaHiddenReason(f: Formula, menu: Dish[]): string | null {
+  if (!f.available) return "Non visible sur le site : la formule n'est pas cochée « Disponible ».";
+  if (f.courses.length === 0) return "Non visible sur le site : aucune partie du repas n'est cochée.";
+  const empty = f.courses.filter((c) => formulaChoices(f, c, menu).length === 0);
+  if (empty.length)
+    return `Non visible sur le site : aucun plat disponible pour ${empty.map((c) => COURSE_LABEL[c].toLowerCase()).join(", ")}. Ajoutez-en un, rendez-en un disponible, ou décochez cette partie.`;
+  return null;
 }
 
 /** A formula can be ordered when it is on and every included course has something to pick. */
