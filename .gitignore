@@ -45,3 +45,8 @@ next-env.d.ts
 
 # design tooling
 /.taste-skill
+
+# Original carousel photos: too heavy to deploy. Run `npm run carousel` to make the web copies.
+/public/img/carousel/*.jpg
+/public/img/carousel/*.jpeg
+/public/img/carousel/*.png

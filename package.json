@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "import-data": "node scripts/import-data.mjs"
+    "import-data": "node scripts/import-data.mjs",
+    "carousel": "node scripts/carousel-images.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
@@ -19,7 +20,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
-    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -29,7 +29,6 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/three": "^0.187.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",

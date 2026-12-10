@@ -1,86 +1,14 @@
-"use client";
-
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "../Icon";
-import type { Stage } from "./scene";
+import { Drum } from "./Drum";
 
 export type HeroFact = { icon: string; label: string; value: string };
 
-const SLIDES = [
-  { name: "Minuit", line: "Le compte à rebours se fait ensemble, toute la salle debout." },
-  { name: "Le chœur", line: "Chorales invitées et louange jusqu'au passage à la nouvelle année." },
-  { name: "Le Village", line: "Traiteur, cafétéria et bar à cocktails ouverts toute la nuit." },
-];
-
-const AUTOPLAY_MS = 7000;
-
-const RM = "(prefers-reduced-motion: reduce)";
-const subscribeRM = (cb: () => void) => {
-  const mq = window.matchMedia(RM);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-const useReducedMotion = () =>
-  useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
-
 export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[] }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stageRef = useRef<Stage | null>(null);
-  const [slide, setSlide] = useState(0);
-  const reduced = useReducedMotion();
-  const [userPlaying, setPlaying] = useState(true);
-  const playing = userPlaying && !reduced;
-  const [gl, setGl] = useState<"loading" | "ok" | "off">("loading");
-
-  useEffect(() => {
-    const mq = window.matchMedia(RM);
-    let disposed = false;
-    let ro: ResizeObserver | undefined;
-    import("./scene")
-      .then(({ createStage }) => {
-        if (disposed || !canvasRef.current) return;
-        try {
-          stageRef.current = createStage(canvasRef.current, { reducedMotion: mq.matches });
-          ro = new ResizeObserver(() => stageRef.current?.resize());
-          ro.observe(canvasRef.current);
-          setGl("ok");
-        } catch {
-          setGl("off");
-        }
-      })
-      .catch(() => setGl("off"));
-    return () => {
-      disposed = true;
-      ro?.disconnect();
-      stageRef.current?.dispose();
-      stageRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => stageRef.current?.setSlide(slide), [slide, gl]);
-  useEffect(() => stageRef.current?.setPlaying(playing), [playing, gl]);
-
-  useEffect(() => {
-    if (!playing) return;
-    const id = window.setTimeout(() => setSlide((s) => (s + 1) % SLIDES.length), AUTOPLAY_MS);
-    return () => window.clearTimeout(id);
-  }, [playing, slide]);
-
-  const onPointer = useCallback((e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    const r = e.currentTarget.getBoundingClientRect();
-    stageRef.current?.setPointer(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
-  }, []);
-
-  const go = (i: number) => setSlide((i + SLIDES.length) % SLIDES.length);
-
   return (
     <section
       aria-label="Présentation de la soirée"
       className="relative isolate flex min-h-[100svh] flex-col overflow-hidden pt-[var(--header-h)]"
-      onPointerMove={onPointer}
-      onPointerLeave={() => stageRef.current?.setPointer(0, 0)}
     >
       {/* Light falling on the stage */}
       <div
@@ -116,46 +44,8 @@ export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[
           </div>
         </div>
 
-        {/* Stage */}
-        <div className="relative order-1 h-[42svh] min-h-[260px] lg:order-2 lg:h-[min(68svh,640px)]">
-          <canvas
-            ref={canvasRef}
-            className={`absolute inset-0 size-full transition-opacity duration-[1400ms] ease-[var(--ease-out-expo)] ${
-              gl === "ok" ? "opacity-100" : "opacity-0"
-            }`}
-            role="img"
-            aria-label={`Objet en 3D : ${SLIDES[slide].name}`}
-          />
-          {gl === "off" && (
-            <div aria-hidden className="absolute inset-0 grid place-items-center">
-              <span className="display num text-[clamp(5rem,16vw,11rem)] leading-none text-champagne/90">00:00</span>
-            </div>
-          )}
-
-          {/* Slide counter, like a stage cue */}
-          <div className="absolute bottom-0 right-0 z-10 flex items-center gap-4 sm:bottom-4">
-            <div className="text-right" aria-live="polite">
-              <p className="display num text-4xl leading-none text-cream">
-                {String(slide + 1).padStart(2, "0")}
-                <span className="text-xl text-muted"> / {String(SLIDES.length).padStart(2, "0")}</span>
-              </p>
-              <p className="caps mt-2 text-champagne">{SLIDES[slide].name}</p>
-            </div>
-          </div>
-          <div className="absolute bottom-0 left-0 z-10 flex items-center gap-1 sm:bottom-4">
-            <button type="button" onClick={() => go(slide - 1)} className="grid size-11 place-items-center rounded-full border border-line text-sand transition-colors hover:border-champagne hover:text-champagne" aria-label="Objet précédent">
-              <Icon name="arrow" size={16} className="rotate-180" />
-            </button>
-            <button type="button" onClick={() => go(slide + 1)} className="grid size-11 place-items-center rounded-full border border-line text-sand transition-colors hover:border-champagne hover:text-champagne" aria-label="Objet suivant">
-              <Icon name="arrow" size={16} />
-            </button>
-            {!reduced && (
-              <button type="button" onClick={() => setPlaying((p) => !p)} className="grid size-11 place-items-center text-muted transition-colors hover:text-champagne" aria-label={playing ? "Mettre en pause l'animation" : "Relancer l'animation"} aria-pressed={!playing}>
-                <Icon name={playing ? "pause" : "play"} size={16} />
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Photo drum */}
+        <Drum className="enter order-1 h-[clamp(220px,38svh,420px)] max-lg:-mx-[clamp(1.25rem,4vw,3.5rem)] lg:order-2 lg:h-[min(76svh,720px)]" />
       </div>
 
       {/* Facts row along the foot of the hero */}
@@ -174,7 +64,6 @@ export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[
           ))}
         </div>
       </div>
-      <p className="sr-only">{SLIDES[slide].line}</p>
     </section>
   );
 }
