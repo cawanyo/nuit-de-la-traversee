@@ -5,13 +5,14 @@ import { formatEuro, formatTime } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { TicketForm } from "@/components/forms/TicketForm";
 import { Shelf } from "@/components/tombola/Shelf";
+import { stripeConfigured } from "@/lib/payments";
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Tombola",
-  description: "Les lots de la tombola de la Nuit de la Traversée. Réservez vos tickets en ligne et réglez sur place.",
+  description: "Les lots de la tombola de la Nuit de la Traversée. Prenez vos tickets en ligne.",
 };
 
 export default async function TombolaPage() {
@@ -20,6 +21,7 @@ export default async function TombolaPage() {
   const draw = raffle.drawTime ? `tirage à ${formatTime(raffle.drawTime)}` : "";
   const open = raffle.open && ticketsLeft > 0;
   const max = Math.min(raffle.maxPerOrder, ticketsLeft);
+  const online = stripeConfigured() && raffle.payOnline;
 
   return (
     <>
@@ -56,8 +58,12 @@ export default async function TombolaPage() {
             <ol className="grid border-t border-line">
               {[
                 "Choisissez le nombre de tickets et indiquez votre nom et votre email.",
-                "Vos numéros s'affichent aussitôt, et le PDF de vos tickets part par email.",
-                raffle.paymentNote,
+                ...(online
+                  ? [
+                      "Payez par carte sur la page sécurisée de Stripe. Vos numéros vous sont gardés pendant le paiement.",
+                      "Vos numéros s'affichent dès le paiement validé, et le PDF de vos tickets part par email.",
+                    ]
+                  : ["Vos numéros s'affichent aussitôt, et le PDF de vos tickets part par email.", raffle.paymentNote]),
                 draw ? `Le ${draw}, sur scène. Gardez vos numéros sous la main.` : "Le tirage a lieu sur scène pendant la soirée. Gardez vos numéros sous la main.",
               ].map((t, n) => (
                 <li key={n} className="grid grid-cols-[2.5rem_1fr] items-baseline gap-3 border-b border-line py-4 text-sand">
@@ -74,7 +80,7 @@ export default async function TombolaPage() {
           </div>
           <div className="panel p-6 sm:p-10">
             {open ? (
-              <TicketForm priceCents={raffle.priceCents} max={max} paymentNote={raffle.paymentNote} />
+              <TicketForm priceCents={raffle.priceCents} max={max} paymentNote={raffle.paymentNote} online={online} />
             ) : (
               <div className="grid gap-6">
                 <h3 className="display text-4xl text-cream">{ticketsLeft === 0 ? "Tous les tickets sont partis" : "Réservation fermée"}</h3>

@@ -121,6 +121,8 @@ export type Raffle = {
   drawTime: string;
   /** How and where reserved tickets are paid; printed on the ticket PDF. */
   paymentNote: string;
+  /** Tickets are paid by card on the site (Stripe) when it is configured; otherwise on site. */
+  payOnline: boolean;
 };
 
 export type TicketOrder = {
@@ -131,10 +133,20 @@ export type TicketOrder = {
   quantity: number;
   amountCents: number;
   numbers: number[];
-  /** Reserved on the site, then marked paid by the organizers. Cancelled orders free their numbers. */
-  status: "réservée" | "payée" | "annulée";
+  /**
+   * "en attente": sent to the card payment; its numbers are held until `holdUntil`.
+   * "réservée": to be paid on site. Cancelled orders free their numbers.
+   */
+  status: "en attente" | "réservée" | "payée" | "annulée";
   /** Secret part of the link to the tickets PDF. */
   token: string;
+  /** "carte" for a payment on the site, otherwise paid on site. */
+  payment?: "carte" | "sur place";
+  /** Stripe Checkout session of a card payment. */
+  stripeSession?: string;
+  /** Until when an order waiting for its card payment keeps its numbers. */
+  holdUntil?: string;
+  paidAt?: string;
 };
 
 export type Db = {

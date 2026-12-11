@@ -215,6 +215,7 @@ export async function saveRaffle(fd: FormData) {
       maxPerOrder: max,
       drawTime: draw,
       paymentNote: s(fd, "paymentNote") || db.raffle.paymentNote,
+      payOnline: fd.get("payOnline") === "on",
     };
     return null;
   });
@@ -266,6 +267,12 @@ export async function setTicketStatus(fd: FormData) {
   const error = await write((db) => {
     const o = db.ticketOrders.find((x) => x.id === id);
     if (!o) return null;
+    // Card payments are settled by Stripe: an order paid by card can only be cancelled (then refunded
+    // from Stripe) and brought back; one still being paid is left to Stripe.
+    if (o.payment === "carte") {
+      if (o.status === "en attente") return "Paiement par carte en cours : Stripe le valide ou l'annule tout seul";
+      if (status === "réservée" || (status === "payée" && !o.paidAt)) return "Une réservation par carte ne se règle pas sur place";
+    }
     // Bringing a cancelled order back only works if its numbers are still free.
     if (o.status === "annulée" && status !== "annulée") {
       const taken = takenNumbers(db.ticketOrders);

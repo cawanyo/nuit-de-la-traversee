@@ -7,8 +7,9 @@ import { newId, read, write } from "@/lib/db";
 import { layoutMail, sendMail } from "@/lib/mail";
 import { formatEuro, formatLongDate, formatTime } from "@/lib/format";
 import { priceCart, type CartInput } from "@/lib/menu";
-import { receiptPdf, ticketsPdf } from "@/lib/pdf";
-import { allocate, ticketStock } from "@/lib/raffle";
+import { receiptPdf } from "@/lib/pdf";
+import { HOLD_MINUTES, allocate, ticketStock } from "@/lib/raffle";
+import { cancelPending, sendTickets, startCheckout, stripeConfigured, ticketsLink } from "@/lib/payments";
 import type { Preorder, TicketOrder } from "@/lib/types";
 import { siteUrl } from "@/lib/site";
 
@@ -231,6 +232,7 @@ export async function reserveTickets(_: FormState, fd: FormData): Promise<FormSt
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values: raw };
   const d = parsed.data;
 
+  const card = stripeConfigured();
   // Numbers are picked inside the write, so two people can never get the same ticket.
   const result = await write((db) => {
     const { raffle } = db;
@@ -239,6 +241,7 @@ export async function reserveTickets(_: FormState, fd: FormData): Promise<FormSt
     const { left } = ticketStock(raffle, db.ticketOrders);
     const numbers = allocate(raffle, db.ticketOrders, d.quantity);
     if (!numbers) return { tooMany: left === 0 ? "Tous les tickets sont partis." : `Il reste ${left} ticket${left > 1 ? "s" : ""}.` };
+    const online = card && raffle.payOnline;
     const order: TicketOrder = {
       id: newId(),
       createdAt: new Date().toISOString(),
@@ -247,8 +250,10 @@ export async function reserveTickets(_: FormState, fd: FormData): Promise<FormSt
       quantity: d.quantity,
       amountCents: d.quantity * raffle.priceCents,
       numbers,
-      status: "réservée",
+      status: online ? "en attente" : "réservée",
       token: randomBytes(18).toString("base64url"),
+      payment: online ? "carte" : "sur place",
+      ...(online && { holdUntil: new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString() }),
     };
     db.ticketOrders.push(order);
     return { order, event: db.event, raffle };
@@ -257,23 +262,23 @@ export async function reserveTickets(_: FormState, fd: FormData): Promise<FormSt
   if ("tooMany" in result) return { errors: { quantity: String(result.tooMany) }, values: raw };
 
   const { order, event, raffle } = result;
+  if (order.status === "en attente") {
+    let checkout: { url: string; session: string };
+    try {
+      checkout = await startCheckout(order, raffle, event);
+    } catch (e) {
+      console.error("[stripe] ouverture du paiement impossible", e);
+      await cancelPending(order.id);
+      return { message: "Le paiement par carte n'a pas pu s'ouvrir. Réessayez dans un instant.", values: raw };
+    }
+    await write((db) => {
+      const o = db.ticketOrders.find((x) => x.id === order.id);
+      if (o) o.stripeSession = checkout.session;
+    });
+    return { ok: true, values: { ...raw, checkout: checkout.url } };
+  }
+
+  await sendTickets(order, event, raffle);
   const ref = order.id.toUpperCase();
-  const link = `/tombola/tickets/${order.token}`;
-  const list = order.numbers.join(", ");
-  const pdf = await ticketsPdf(order, event, raffle);
-  const mail = layoutMail(order.quantity > 1 ? "Vos tickets sont réservés" : "Votre ticket est réservé", [
-    `Bonjour ${order.name},`,
-    `${order.quantity > 1 ? "Vos numéros" : "Votre numéro"} de tombola : ${list}.`,
-    `Réservation n° ${ref} : ${formatEuro(order.amountCents)} à régler sur place.`,
-    raffle.paymentNote,
-    raffle.drawTime ? `Tirage sur scène à ${formatTime(raffle.drawTime)}.` : "",
-    `Vos tickets sont en pièce jointe, et ici : ${siteUrl()}${link}`,
-  ].filter(Boolean));
-  await sendMail({
-    to: order.email,
-    subject: "Vos tickets de tombola — Nuit de la Traversée",
-    ...mail,
-    attachments: [{ filename: `tombola-${ref}.pdf`, content: pdf, contentType: "application/pdf" }],
-  });
-  return { ok: true, message: order.email, values: { name: order.name, ref, pdf: link, numbers: list, total: formatEuro(order.amountCents) } };
+  return { ok: true, message: order.email, values: { name: order.name, ref, pdf: ticketsLink(order), numbers: order.numbers.join(", "), total: formatEuro(order.amountCents) } };
 }

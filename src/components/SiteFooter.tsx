@@ -11,7 +11,7 @@ export async function SiteFooter() {
         <div className="grid content-start gap-6">
           <Wordmark />
           <p className="display max-w-sm text-3xl leading-tight text-cream">
-            On entre dans la nouvelle année en chantant.
+            On entre dans la nouvelle année avec des actions de grâce.
           </p>
           <Link href="/inscription" className="btn btn-primary w-fit">
             S&apos;inscrire à la soirée
@@ -25,9 +25,10 @@ export async function SiteFooter() {
           </p>
           <p>{event.venueName}</p>
           <p>{event.city}</p>
-          <a href={`mailto:${event.contactEmail}`} className="link mt-3 w-fit">
+          <p>{event.contactPhone}</p>
+          {/* <a href={`mailto:${event.contactEmail}`} className="link mt-3 w-fit">
             {event.contactEmail}
-          </a>
+          </a> */}
         </div>
       </div>
       <div className="wrap flex flex-col gap-4 border-t border-line py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">

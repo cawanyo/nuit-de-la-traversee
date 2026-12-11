@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { reserveTickets, type FormState } from "@/app/actions";
 import { Icon } from "../Icon";
 import { Field, Honeypot, SubmitButton } from "./Field";
@@ -8,7 +8,22 @@ import { Field, Honeypot, SubmitButton } from "./Field";
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const fmt = (cents: number) => euro.format(cents / 100).replace(/,00(?=\s)/, "");
 
-export function TicketForm({ priceCents, max, paymentNote }: { priceCents: number; max: number; paymentNote: string }) {
+const noop = () => () => {};
+let cancelledPayment: boolean | undefined;
+/** True when Stripe sent the buyer back without paying (/tombola?paiement=annule); read once, then cleared from the address. */
+function backFromCancelledPayment() {
+  if (cancelledPayment === undefined) {
+    const url = new URL(window.location.href);
+    cancelledPayment = url.searchParams.get("paiement") === "annule";
+    if (cancelledPayment) {
+      url.searchParams.delete("paiement");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }
+  return cancelledPayment;
+}
+
+export function TicketForm({ priceCents, max, paymentNote, online }: { priceCents: number; max: number; paymentNote: string; online: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(reserveTickets, {});
   const v = state.values ?? {};
   const e = state.errors ?? {};
@@ -16,12 +31,31 @@ export function TicketForm({ priceCents, max, paymentNote }: { priceCents: numbe
   const clamp = (n: number) => Math.min(max, Math.max(1, n));
   const doneRef = useRef<HTMLDivElement>(null);
 
+  const cancelled = useSyncExternalStore(noop, backFromCancelledPayment, () => false);
+
+  // Card payment: off to Stripe Checkout.
+  useEffect(() => {
+    if (state.ok && v.checkout) window.location.assign(v.checkout);
+  }, [state.ok, v.checkout]);
+
   useEffect(() => {
     if (state.ok) {
       doneRef.current?.focus();
       doneRef.current?.scrollIntoView({ block: "start" });
     }
   }, [state.ok]);
+
+  if (state.ok && v.checkout) {
+    return (
+      <div className="grid gap-4" role="status">
+        <h3 className="display text-4xl text-cream">Direction le paiement…</h3>
+        <p className="text-sand">Vos numéros vous sont gardés. La page de paiement sécurisée s&apos;ouvre.</p>
+        <a href={v.checkout} className="btn btn-primary w-fit">
+          Ouvrir la page de paiement <Icon name="arrow" size={16} />
+        </a>
+      </div>
+    );
+  }
 
   if (state.ok && v.pdf) {
     const numbers = v.numbers.split(", ");
@@ -52,6 +86,11 @@ export function TicketForm({ priceCents, max, paymentNote }: { priceCents: numbe
   return (
     <form action={action} noValidate className="grid gap-7">
       <Honeypot />
+      {cancelled && !state.message && (
+        <p role="status" className="border border-line-strong bg-ink-1 p-4 text-sm text-cream">
+          Paiement annulé : rien n&apos;a été débité et vos numéros ont été libérés. Vous pouvez recommencer.
+        </p>
+      )}
       {state.message && (
         <p role="alert" className="border border-danger/40 bg-danger/5 p-4 text-sm text-cream">
           {state.message}
@@ -99,17 +138,19 @@ export function TicketForm({ priceCents, max, paymentNote }: { priceCents: numbe
 
       <div className="flex items-end justify-between gap-6 border-t border-line pt-6">
         <div>
-          <p className="caps text-muted">À régler sur place</p>
+          <p className="caps text-muted">{online ? "Total à payer" : "À régler sur place"}</p>
           <p className="display num text-4xl text-cream">{fmt(qty * priceCents)}</p>
         </div>
         <p className="text-right text-sm text-muted">
           {qty} × {fmt(priceCents)}
         </p>
       </div>
-      <SubmitButton pendingLabel="Réservation en cours">
-        Réserver {qty} ticket{qty > 1 ? "s" : ""}
+      <SubmitButton pendingLabel={online ? "Ouverture du paiement" : "Réservation en cours"}>
+        {online ? `Payer ${qty} ticket${qty > 1 ? "s" : ""} par carte` : `Réserver ${qty} ticket${qty > 1 ? "s" : ""}`}
       </SubmitButton>
-      <p className="text-sm text-muted">{paymentNote}</p>
+      <p className="text-sm text-muted">
+        {online ? "Paiement sécurisé par carte bancaire, via Stripe." : paymentNote}
+      </p>
     </form>
   );
 }

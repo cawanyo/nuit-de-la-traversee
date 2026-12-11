@@ -75,6 +75,7 @@ export const seed: Db = {
     lastTicket: 200,
     maxPerOrder: 20,
     drawTime: "",
+    payOnline: true,
     paymentNote: "Réglez vos tickets à l'accueil de la soirée, sur présentation de ce PDF.",
   },
   lots: [

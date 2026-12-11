@@ -234,7 +234,7 @@ export async function ticketsPdf(order: TicketOrder, event: EventInfo, raffle: R
   page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.75, color: LINE });
   y -= 20;
   const paid = order.status === "payée";
-  page.drawText(paid ? "Réglé" : "À régler sur place", { x: L, y, size: 11, font: bold, color: INK });
+  page.drawText(paid ? (order.payment === "carte" ? "Réglé par carte" : "Réglé") : "À régler sur place", { x: L, y, size: 11, font: bold, color: INK });
   right(euro(order.amountCents), y, bold, 13);
 
   y -= 30;

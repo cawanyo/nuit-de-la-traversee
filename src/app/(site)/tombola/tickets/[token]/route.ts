@@ -6,7 +6,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const { token } = await params;
   if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return new Response("Introuvable", { status: 404 });
   const { ticketOrders, event, raffle } = await read();
-  const order = ticketOrders.find((o) => o.token === token && o.status !== "annulée");
+  const order = ticketOrders.find((o) => o.token === token && (o.status === "payée" || o.status === "réservée"));
   if (!order) return new Response("Introuvable", { status: 404 });
   const pdf = await ticketsPdf(order, event, raffle);
   return new Response(new Uint8Array(pdf), {

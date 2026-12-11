@@ -1,4 +1,5 @@
 import { isAdmin } from "@/lib/auth";
+import { statusLabel } from "@/lib/raffle";
 import { read } from "@/lib/db";
 
 const cell = (v: unknown) => {
@@ -29,8 +30,8 @@ export async function exportCsv(type: "inscriptions" | "precommandes" | "tombola
     ]);
   } else {
     body = csv([
-      ["Réservation", "Nom", "Email", "Tickets", "Numéros", "Montant (€)", "Statut", "Reçue le"],
-      ...db.ticketOrders.map((o) => [o.id.toUpperCase(), o.name, o.email, o.quantity, o.numbers.join(" "), (o.amountCents / 100).toFixed(2).replace(".", ","), o.status, o.createdAt]),
+      ["Réservation", "Nom", "Email", "Tickets", "Numéros", "Montant (€)", "Paiement", "Statut", "Reçue le", "Payée le"],
+      ...db.ticketOrders.map((o) => [o.id.toUpperCase(), o.name, o.email, o.quantity, o.numbers.join(" "), (o.amountCents / 100).toFixed(2).replace(".", ","), o.payment ?? "sur place", statusLabel(o), o.createdAt, o.paidAt ?? ""]),
     ]);
   }
   return new Response(body, {

@@ -1,6 +1,7 @@
 import { read } from "@/lib/db";
 import { formatDateTime, formatEuro } from "@/lib/format";
-import { ticketStock } from "@/lib/raffle";
+import { lapsed, statusLabel, ticketStock } from "@/lib/raffle";
+import { stripeConfigured } from "@/lib/payments";
 import type { TicketOrder } from "@/lib/types";
 import { AdminHeader, Badge, DataTable, Empty, iconButton } from "@/components/admin";
 import { Icon } from "@/components/Icon";
@@ -11,7 +12,7 @@ import { saveLotPhoto, saveLots, saveRaffle, setTicketStatus } from "../../actio
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
 
-const TONE: Record<TicketOrder["status"], "ok" | "warn" | "off"> = { réservée: "warn", payée: "ok", annulée: "off" };
+const TONE: Record<TicketOrder["status"], "ok" | "warn" | "off"> = { "en attente": "off", réservée: "warn", payée: "ok", annulée: "off" };
 const check = "size-5 shrink-0 accent-[var(--color-terracotta)]";
 
 export default async function TombolaAdmin({ searchParams }: { searchParams: Promise<{ q?: string; statut?: string }> }) {
@@ -19,6 +20,8 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
   const { raffle, lots, ticketOrders } = await read();
   const { total, taken, left } = ticketStock(raffle, ticketOrders);
   const live = ticketOrders.filter((o) => o.status !== "annulée");
+  const card = stripeConfigured();
+  const webhook = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
   const paid = live.filter((o) => o.status === "payée").reduce((n, o) => n + o.amountCents, 0);
   const due = live.filter((o) => o.status === "réservée").reduce((n, o) => n + o.amountCents, 0);
   const needle = q.trim().toLowerCase().replace(/\s/g, "");
@@ -70,6 +73,19 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
             <textarea id="r-pay" name="paymentNote" rows={2} defaultValue={raffle.paymentNote} className="input" />
             <p className="text-sm text-muted">Imprimé sur le PDF des tickets et repris dans l&apos;email.</p>
           </div>
+          <label className="flex cursor-pointer items-start gap-3 text-cream">
+            <input type="checkbox" name="payOnline" defaultChecked={raffle.payOnline} className={`${check} mt-0.5`} />
+            <span>
+              Paiement en ligne par carte (Stripe)
+              <span className="block text-sm text-muted">
+                {!card
+                  ? "Stripe n'est pas encore branché : les tickets se réservent et se règlent sur place. Ajoutez STRIPE_SECRET_KEY et STRIPE_WEBHOOK_SECRET dans Vercel pour l'activer."
+                  : !webhook
+                    ? "Stripe est branché, mais pas le webhook (STRIPE_WEBHOOK_SECRET) : les paiements sont confirmés au retour du client, et un paiement dont le client ne revient pas reste à vérifier dans Stripe."
+                    : "Décoché, les tickets se réservent en ligne et se règlent sur place, comme avant."}
+              </span>
+            </span>
+          </label>
           <label className="flex cursor-pointer items-center gap-3 text-cream">
             <input type="checkbox" name="open" defaultChecked={raffle.open} className={check} />
             Réservation ouverte sur le site
@@ -135,6 +151,7 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
           </label>
           <select id="statut" name="statut" defaultValue={statut} className="input w-auto">
             <option value="">Tous les statuts</option>
+            <option value="en attente">Paiement par carte en cours</option>
             <option value="réservée">À encaisser</option>
             <option value="payée">Payées</option>
             <option value="annulée">Annulées</option>
@@ -175,7 +192,7 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
                   <td className="num max-w-56 text-cream">{o.numbers.join(", ")}</td>
                   <td className="whitespace-nowrap">{formatEuro(o.amountCents)}</td>
                   <td className="text-champagne">
-                    {o.status !== "annulée" ? (
+                    {o.status === "payée" || o.status === "réservée" ? (
                       <a href={`/tombola/tickets/${o.token}`} target="_blank" rel="noopener" className="link" title="Ouvrir le PDF des tickets">
                         {o.id.toUpperCase()}
                       </a>
@@ -185,11 +202,15 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="text-sm text-muted">{formatDateTime(o.createdAt)}</td>
                   <td>
-                    <Badge tone={TONE[o.status]}>{o.status === "réservée" ? "à encaisser" : o.status}</Badge>
+                    <Badge tone={TONE[o.status]}>{statusLabel(o)}</Badge>
+                    <span className="mt-1 block text-xs text-muted">{o.payment === "carte" ? "Carte" : "Sur place"}</span>
                   </td>
                   <td>
+                    {o.status === "en attente" ? (
+                      <p className="text-right text-xs text-muted">{lapsed(o) ? "Numéros libérés" : "Géré par Stripe"}</p>
+                    ) : (
                     <div className="flex justify-end gap-2">
-                      {o.status !== "annulée" && (
+                      {o.status !== "annulée" && o.payment !== "carte" && (
                         <form action={setTicketStatus}>
                           <input type="hidden" name="id" value={o.id} />
                           <input type="hidden" name="status" value={o.status === "payée" ? "réservée" : "payée"} />
@@ -204,16 +225,17 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
                       )}
                       <form action={setTicketStatus}>
                         <input type="hidden" name="id" value={o.id} />
-                        <input type="hidden" name="status" value={o.status === "annulée" ? "réservée" : "annulée"} />
+                        <input type="hidden" name="status" value={o.status !== "annulée" ? "annulée" : o.payment === "carte" ? "payée" : "réservée"} />
                         <button
                           className={iconButton}
                           aria-label={o.status === "annulée" ? `Rétablir les tickets de ${o.name}` : `Annuler les tickets de ${o.name} et libérer leurs numéros`}
-                          title={o.status === "annulée" ? "Rétablir" : "Annuler et libérer les numéros"}
+                          title={o.status === "annulée" ? "Rétablir" : o.payment === "carte" ? "Annuler et libérer les numéros (remboursez depuis Stripe)" : "Annuler et libérer les numéros"}
                         >
                           <Icon name={o.status === "annulée" ? "plus" : "trash"} size={16} />
                         </button>
                       </form>
                     </div>
+                    )}
                   </td>
                 </tr>
               ))}

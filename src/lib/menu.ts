@@ -5,7 +5,7 @@ export const COURSE_LABEL: Record<Course, string> = { entree: "Entrée", plat: "
 export const COURSE_PLURAL: Record<Course, string> = { entree: "Entrées", plat: "Plats", dessert: "Desserts", boisson: "Boissons" };
 
 /** The photo shown for the caterer when none was uploaded. */
-export const CATERER_PHOTO = "/img/village/traiteur.jpg";
+export const CATERER_PHOTO = "/img/village/traiteur.png";
 
 /**
  * Dishes a guest may pick for one course of a formula. Each course is read on its own: dishes
