@@ -25,10 +25,10 @@ export const metadata: Metadata = {
     template: "%s — Nuit de la Traversée",
   },
   description:
-    "La soirée gospel du 31 décembre : louange, chorales et Village des Saveurs. Inscription en ligne, sans création de compte.",
+    "La  Du 31 décembre au 1er Janvier: louange, danse, prière et communion fraternelle. Inscription en ligne, sans création de compte.",
   openGraph: {
     title: "Nuit de la Traversée — 31 décembre Gospel",
-    description: "Louange, chorales et Village des Saveurs pour passer minuit ensemble.",
+    description: "Rentrer dans la nouvelle année avec la louange, la danse, la prière et la communion fraternelle.",
     locale: "fr_FR",
     type: "website",
   },

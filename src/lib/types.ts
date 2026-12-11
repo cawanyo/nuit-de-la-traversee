@@ -96,6 +96,41 @@ export type Preorder = {
 
 export type Faq = { id: string; question: string; answer: string };
 
+/* Tombola */
+
+export type PrizeKind = "lot" | "prestation";
+
+/** One prize of the raffle; the list order is the order shown on the site. */
+export type Prize = { id: string; kind: PrizeKind; title: string; description: string };
+
+export type Raffle = {
+  /** Tickets can be reserved on the site. */
+  open: boolean;
+  priceCents: number;
+  /** Tickets are numbered from firstTicket to lastTicket; that range is the whole stock. */
+  firstTicket: number;
+  lastTicket: number;
+  maxPerOrder: number;
+  /** Time of the draw, "HH:MM", or empty while it is not set. */
+  drawTime: string;
+  /** How and where reserved tickets are paid; printed on the ticket PDF. */
+  paymentNote: string;
+};
+
+export type TicketOrder = {
+  id: string;
+  createdAt: string;
+  name: string;
+  email: string;
+  quantity: number;
+  amountCents: number;
+  numbers: number[];
+  /** Reserved on the site, then marked paid by the organizers. Cancelled orders free their numbers. */
+  status: "réservée" | "payée" | "annulée";
+  /** Secret part of the link to the tickets PDF. */
+  token: string;
+};
+
 export type Db = {
   event: EventInfo;
   programme: ProgrammeItem[];
@@ -103,6 +138,9 @@ export type Db = {
   menu: Dish[];
   formulas: Formula[];
   faq: Faq[];
+  raffle: Raffle;
+  lots: Prize[];
+  ticketOrders: TicketOrder[];
   registrations: Registration[];
   preorders: Preorder[];
 };

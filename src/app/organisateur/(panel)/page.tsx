@@ -2,6 +2,7 @@ import Link from "next/link";
 import { read } from "@/lib/db";
 import { formatDateTime, formatEuro, formatLongDate } from "@/lib/format";
 import { AdminHeader, Empty, Stat } from "@/components/admin";
+import { ticketStock } from "@/lib/raffle";
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
@@ -27,7 +28,9 @@ function byDay<T extends { createdAt: string }>(items: T[], days: number, weight
 }
 
 export default async function Dashboard() {
-  const { event, registrations, preorders, menu, formulas } = await read();
+  const { event, registrations, preorders, raffle, ticketOrders } = await read();
+  const tickets = ticketStock(raffle, ticketOrders);
+  const ticketCash = ticketOrders.filter((o) => o.status !== "annulée").reduce((n, o) => n + o.amountCents, 0);
   const confirmed = registrations.filter((r) => r.status === "confirmée");
   const people = confirmed.reduce((n, r) => n + r.guests, 0);
   const orders = preorders.filter((o) => o.status !== "annulée");
@@ -50,7 +53,7 @@ export default async function Dashboard() {
         <Stat label="Personnes inscrites" value={String(people)} detail={`${confirmed.length} inscriptions · ${fill} % de la salle`} href="/organisateur/inscriptions" />
         <Stat label="Pré-commandes" value={String(orders.length)} detail={`${toServe} à servir · ${meals} plats et formules`} href="/organisateur/precommandes" />
         <Stat label="Montant pré-commandé" value={formatEuro(revenue)} detail="À encaisser sur place" href="/organisateur/precommandes" />
-        <Stat label="Menu du traiteur" value={String(menu.length)} detail={`plats · ${formulas.length} formules`} href="/organisateur/traiteur" />
+        <Stat label="Tickets de tombola" value={`${tickets.taken} / ${tickets.total}`} detail={`${formatEuro(ticketCash)} réservés · ${tickets.left} restants`} href="/organisateur/tombola" />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { formatLongDate, formatTime } from "./format";
-import type { Caterer, EventInfo, Preorder, Registration } from "./types";
+import type { Caterer, EventInfo, Preorder, Raffle, Registration, TicketOrder } from "./types";
 import { COURSE_LABEL } from "./menu";
 import { siteUrl } from "./site";
 
@@ -178,5 +178,69 @@ export async function receiptPdf(order: Preorder, event: EventInfo, caterer: Cat
   const change = wrap(`Modifier ou supprimer : ${siteUrl().replace(/^https?:\/\//, "")}/village/commande, avec le numéro ${number}.`, sans, 8.5, R - L - size - 20);
   change.forEach((t, i) => page.drawText(t, { x: L + size + 20, y: y - 14 - (note.length + 1) * 13 - i * 12, size: 8.5, font: sans, color: MUTED }));
 
+  return doc.save();
+}
+
+/** The raffle tickets of one order: the numbers set large, what is due and a QR code for the organizers. */
+export async function ticketsPdf(order: TicketOrder, event: EventInfo, raffle: Raffle): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const number = order.id.toUpperCase();
+  doc.setTitle(`Tickets de tombola ${number} - ${event.name}`);
+  doc.setAuthor(event.name);
+  doc.setLanguage("fr-FR");
+  const serif = await doc.embedFont(StandardFonts.TimesRoman);
+  const sans = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  const page = doc.addPage(A5);
+  const W = page.getWidth();
+  const L = 48;
+  const R = W - 48;
+  const right = (text: string, y: number, font: PDFFont, size: number, color = INK) =>
+    page.drawText(clean(text), { x: R - font.widthOfTextAtSize(clean(text), size), y, size, font, color });
+
+  page.drawRectangle({ x: 0, y: 589.28, width: W, height: 6, color: TERRACOTTA });
+  let y = 536;
+  centered(page, event.name, y, serif, 26);
+  y -= 24;
+  centered(page, `Tombola · ${order.quantity} ticket${order.quantity > 1 ? "s" : ""}`, y, sans, 11, TERRACOTTA);
+  y -= 16;
+  const date = formatLongDate(event.date);
+  const draw = raffle.drawTime ? ` · tirage à ${formatTime(raffle.drawTime)}` : "";
+  centered(page, `${date.charAt(0).toUpperCase()}${date.slice(1)}${draw}`, y, sans, 9.5, MUTED);
+
+  y -= 26;
+  page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.75, color: LINE });
+  y -= 28;
+  page.drawText(clean(order.name), { x: L, y, size: 17, font: serif, color: INK });
+  right(`N° ${number}`, y, bold, 13);
+  y -= 22;
+  page.drawText(order.quantity > 1 ? "Vos numéros" : "Votre numéro", { x: L, y, size: 9.5, font: sans, color: MUTED });
+  y -= 34;
+
+  // The ticket numbers, in rows of up to five.
+  const cols = 5;
+  const cellW = (R - L) / cols;
+  const size = order.numbers.length > 15 ? 22 : 28;
+  order.numbers.forEach((n, i) => {
+    const x = L + (i % cols) * cellW;
+    const top = y - Math.floor(i / cols) * (size + 14);
+    page.drawRectangle({ x: x + 2, y: top - 9, width: cellW - 4, height: size + 8, borderColor: LINE, borderWidth: 0.75 });
+    const t = String(n);
+    page.drawText(t, { x: x + (cellW - serif.widthOfTextAtSize(t, size)) / 2, y: top - 2, size, font: serif, color: INK });
+  });
+  y -= Math.ceil(order.numbers.length / cols) * (size + 14) + 10;
+
+  page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.75, color: LINE });
+  y -= 20;
+  const paid = order.status === "payée";
+  page.drawText(paid ? "Réglé" : "À régler sur place", { x: L, y, size: 11, font: bold, color: INK });
+  right(euro(order.amountCents), y, bold, 13);
+
+  y -= 30;
+  const qr = 96;
+  drawQr(page, `NDLT-T-${number}`, L, y, qr);
+  const note = wrap(paid ? "Gardez ce PDF jusqu'au tirage : il prouve vos numéros." : raffle.paymentNote, sans, 9.5, R - L - qr - 20);
+  note.forEach((t, i) => page.drawText(t, { x: L + qr + 20, y: y - 14 - i * 13, size: 9.5, font: sans, color: MUTED }));
   return doc.save();
 }

@@ -7,6 +7,7 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import postgres from "postgres";
 import type { Db, Dish } from "./types";
 import { seed } from "./seed";
+import { ticketStock } from "./raffle";
 
 /*
  * The whole event fits in one JSON document (content, registrations, orders): a few hundred KB at most.
@@ -29,6 +30,7 @@ function normalize(stored: Partial<Db>): Db {
     ...stored,
     event: { ...base.event, ...stored.event },
     caterer: { ...base.caterer, ...stored.caterer },
+    raffle: { ...base.raffle, ...stored.raffle },
   } as Db & Record<string, unknown>;
   for (const k of RETIRED) delete db[k];
   // Dishes no longer carry photos.
@@ -138,7 +140,10 @@ export async function read(): Promise<Db> {
 }
 
 /** What visitors see: everything but registrations and orders, plus the seats already taken. */
-export type Content = Pick<Db, "event" | "programme" | "caterer" | "menu" | "formulas" | "faq"> & { seatsTaken: number };
+export type Content = Pick<Db, "event" | "programme" | "caterer" | "menu" | "formulas" | "faq" | "raffle" | "lots"> & {
+  seatsTaken: number;
+  ticketsLeft: number;
+};
 
 const CONTENT = "content";
 
@@ -152,8 +157,9 @@ export async function readContent(): Promise<Content> {
   cacheLife("hours");
   const db = backend() === "pg" ? await pgRead() : await fileRead();
   const seatsTaken = db.registrations.filter((r) => r.status === "confirmée").reduce((n, r) => n + r.guests, 0);
-  const { event, programme, caterer, menu, formulas, faq } = db;
-  return { event, programme, caterer, menu, formulas, faq, seatsTaken };
+  const { event, programme, caterer, menu, formulas, faq, raffle, lots } = db;
+  const ticketsLeft = ticketStock(raffle, db.ticketOrders).left;
+  return { event, programme, caterer, menu, formulas, faq, raffle, lots, seatsTaken, ticketsLeft };
 }
 
 /** Run a mutation in order with every other write, then persist it. */

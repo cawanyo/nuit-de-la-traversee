@@ -9,7 +9,7 @@ const cell = (v: unknown) => {
 };
 const csv = (rows: unknown[][]) => "﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
 
-export async function exportCsv(type: "inscriptions" | "precommandes") {
+export async function exportCsv(type: "inscriptions" | "precommandes" | "tombola") {
   if (!(await isAdmin())) return new Response("Non autorisé", { status: 401 });
   const db = await read();
   let body: string;
@@ -28,7 +28,10 @@ export async function exportCsv(type: "inscriptions" | "precommandes") {
       ...db.preorders.map((o) => [o.id.toUpperCase(), o.name, o.email, detail(o), (o.totalCents / 100).toFixed(2).replace(".", ","), o.note, o.status, o.createdAt]),
     ]);
   } else {
-    body = "";
+    body = csv([
+      ["Réservation", "Nom", "Email", "Tickets", "Numéros", "Montant (€)", "Statut", "Reçue le"],
+      ...db.ticketOrders.map((o) => [o.id.toUpperCase(), o.name, o.email, o.quantity, o.numbers.join(" "), (o.amountCents / 100).toFixed(2).replace(".", ","), o.status, o.createdAt]),
+    ]);
   }
   return new Response(body, {
     headers: {

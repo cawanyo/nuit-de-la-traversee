@@ -339,3 +339,300 @@ p {
     }
   }
 }
+
+
+/* ───────── Tombola: the shelf of prize boxes ───────── */
+
+.shelf {
+  --H: min(46vh, 31vw);
+  position: relative;
+  padding-block: 1.5rem 2rem;
+}
+@media (max-width: 767.98px) {
+  .shelf {
+    --H: min(60vw, 40svh);
+  }
+}
+
+.shelf-tabs-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+}
+.shelf-tabs {
+  position: relative;
+  display: flex;
+}
+.shelf-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  margin-left: -1px;
+  border: 1px solid var(--color-line-strong);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-sand);
+  transition: color 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.shelf-tab.is-on {
+  color: var(--color-ink);
+}
+.shelf-tab:focus-visible {
+  outline: 2px solid var(--color-champagne);
+  outline-offset: 2px;
+}
+.shelf-tab-bar {
+  position: absolute;
+  inset-block: 0;
+  left: -1px;
+  width: 0;
+  background: var(--color-terracotta);
+  transition:
+    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.shelf-view {
+  position: relative;
+  height: calc(var(--H) + 80px);
+  overflow: hidden;
+  perspective: 2200px;
+  perspective-origin: 50% 50%;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+}
+.shelf-view:active {
+  cursor: grabbing;
+}
+.shelf-view.on-cover {
+  cursor: none;
+}
+.shelf-view:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-champagne);
+}
+.shelf-probe {
+  position: absolute;
+  top: -9999px;
+  height: var(--H);
+  width: 1px;
+}
+.shelf-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+}
+.tape {
+  position: absolute;
+  transform-style: preserve-3d;
+  will-change: transform;
+  --o: 0;
+}
+.tape-face {
+  position: absolute;
+  top: calc(var(--H) / -2);
+  height: var(--H);
+  overflow: hidden;
+  border-radius: 2px;
+  backface-visibility: hidden;
+}
+.tape-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+.tape-spine {
+  width: var(--ws);
+  left: calc(var(--ws) / -2);
+  transform: translateZ(calc(var(--d) / 2));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+.tape-spine::after {
+  opacity: calc(var(--o) * 0.55);
+}
+.tape-cover {
+  width: var(--d);
+  left: calc(var(--d) / -2);
+  transform: rotateY(90deg) translateZ(calc(var(--ws) / 2));
+  box-shadow: 0 30px 60px -28px rgb(0 0 0 / 0.9);
+}
+.tape-cover::after {
+  opacity: calc((1 - var(--o)) * 0.5);
+}
+
+.shelf-ring {
+  position: absolute;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-terracotta-bright);
+  background: rgb(10 9 8 / 0.75);
+  color: var(--color-terracotta-bright);
+  transform: translate(-50%, -50%) scale(0);
+}
+.shelf-ring:focus-visible {
+  outline: 2px solid var(--color-champagne);
+  outline-offset: 3px;
+}
+.shelf-disc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 300;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.shelf-disc span {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  border-radius: 999px;
+  background: var(--color-terracotta);
+  color: var(--color-ink);
+  font-size: 0.66rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+  transform: scale(0);
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.shelf-disc.is-on span {
+  transform: scale(1);
+}
+
+.shelf-caption {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  padding-inline: 4.5rem;
+  margin-top: 0.75rem;
+  text-align: center;
+  pointer-events: none;
+}
+.cap-mask {
+  display: grid;
+  overflow: hidden;
+  width: min(100%, 47.5rem);
+}
+.cap-line {
+  grid-area: 1 / 1;
+  display: block;
+}
+.shelf-cap-title {
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  line-height: 1.12;
+}
+.shelf-arrows {
+  position: absolute;
+  inset-inline: clamp(0.4rem, 2vw, 1.25rem);
+  bottom: calc(2rem + 1.5rem);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.shelf-arrow {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 999px;
+  color: var(--color-champagne);
+  transition: border-color 0.3s, color 0.3s;
+}
+.shelf-arrow:hover {
+  border-color: var(--color-champagne);
+}
+.shelf-arrow:focus-visible {
+  outline: 2px solid var(--color-champagne);
+  outline-offset: 2px;
+}
+
+/* The sheet a prize opens onto. */
+.lot-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  visibility: hidden;
+  overflow-y: auto;
+  background: var(--color-ink-1);
+}
+.lot-close {
+  position: absolute;
+  top: 1.5rem;
+  left: clamp(1.25rem, 4vw, 3.5rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-cream);
+}
+.lot-close:focus-visible {
+  outline: 2px solid var(--color-champagne);
+  outline-offset: 2px;
+}
+.lot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4vw;
+  min-height: 100%;
+  padding: 7rem 6vw 3.5rem 7vw;
+}
+.lot-text {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 34rem;
+}
+.lot-mask {
+  overflow: hidden;
+  padding-bottom: 0.15em;
+}
+.lot-title {
+  font-size: clamp(2.6rem, 4.6vw, 4.6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.lot-poster {
+  justify-self: center;
+  height: min(100%, 78vh);
+  aspect-ratio: 474 / 900;
+}
+@media (max-width: 767.98px) {
+  .lot-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+    padding: 5.5rem 1.4rem 2.5rem;
+  }
+  .lot-poster {
+    order: -1;
+    height: 46svh;
+  }
+  .shelf-caption {
+    padding-inline: 3.25rem;
+  }
+}

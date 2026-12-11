@@ -7,8 +7,9 @@ import { newId, read, write } from "@/lib/db";
 import { layoutMail, sendMail } from "@/lib/mail";
 import { formatEuro, formatLongDate, formatTime } from "@/lib/format";
 import { priceCart, type CartInput } from "@/lib/menu";
-import { receiptPdf } from "@/lib/pdf";
-import type { Preorder } from "@/lib/types";
+import { receiptPdf, ticketsPdf } from "@/lib/pdf";
+import { allocate, ticketStock } from "@/lib/raffle";
+import type { Preorder, TicketOrder } from "@/lib/types";
 import { siteUrl } from "@/lib/site";
 
 export type FormState = {
@@ -210,4 +211,67 @@ export async function cancelOwnPreorder(_: FormState, fd: FormData): Promise<For
     ]),
   });
   return { ok: true, values: { ref } };
+}
+
+/* ───────── Tombola ───────── */
+
+const ticketSchema = z.object({
+  name: text(80).min(2, "Indiquez votre nom."),
+  email,
+  quantity: z.coerce.number().int().min(1, "Choisissez au moins un ticket."),
+});
+
+/** Reserves the lowest free numbers; the tickets are paid at the evening. */
+export async function reserveTickets(_: FormState, fd: FormData): Promise<FormState> {
+  if (fd.get("website")) return { ok: true }; // honeypot
+  const raw = values(fd);
+  const parsed = ticketSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values: raw };
+  const d = parsed.data;
+
+  // Numbers are picked inside the write, so two people can never get the same ticket.
+  const result = await write((db) => {
+    const { raffle } = db;
+    if (!raffle.open) return { error: "La réservation des tickets est fermée." };
+    if (d.quantity > raffle.maxPerOrder) return { tooMany: `${raffle.maxPerOrder} tickets au maximum par réservation.` };
+    const { left } = ticketStock(raffle, db.ticketOrders);
+    const numbers = allocate(raffle, db.ticketOrders, d.quantity);
+    if (!numbers) return { tooMany: left === 0 ? "Tous les tickets sont partis." : `Il reste ${left} ticket${left > 1 ? "s" : ""}.` };
+    const order: TicketOrder = {
+      id: newId(),
+      createdAt: new Date().toISOString(),
+      name: d.name,
+      email: d.email,
+      quantity: d.quantity,
+      amountCents: d.quantity * raffle.priceCents,
+      numbers,
+      status: "réservée",
+      token: randomBytes(18).toString("base64url"),
+    };
+    db.ticketOrders.push(order);
+    return { order, event: db.event, raffle };
+  });
+  if ("error" in result) return { message: result.error, values: raw };
+  if ("tooMany" in result) return { errors: { quantity: String(result.tooMany) }, values: raw };
+
+  const { order, event, raffle } = result;
+  const ref = order.id.toUpperCase();
+  const link = `/tombola/tickets/${order.token}`;
+  const list = order.numbers.join(", ");
+  const pdf = await ticketsPdf(order, event, raffle);
+  const mail = layoutMail(order.quantity > 1 ? "Vos tickets sont réservés" : "Votre ticket est réservé", [
+    `Bonjour ${order.name},`,
+    `${order.quantity > 1 ? "Vos numéros" : "Votre numéro"} de tombola : ${list}.`,
+    `Réservation n° ${ref} : ${formatEuro(order.amountCents)} à régler sur place.`,
+    raffle.paymentNote,
+    raffle.drawTime ? `Tirage sur scène à ${formatTime(raffle.drawTime)}.` : "",
+    `Vos tickets sont en pièce jointe, et ici : ${siteUrl()}${link}`,
+  ].filter(Boolean));
+  await sendMail({
+    to: order.email,
+    subject: "Vos tickets de tombola — Nuit de la Traversée",
+    ...mail,
+    attachments: [{ filename: `tombola-${ref}.pdf`, content: pdf, contentType: "application/pdf" }],
+  });
+  return { ok: true, message: order.email, values: { name: order.name, ref, pdf: link, numbers: list, total: formatEuro(order.amountCents) } };
 }

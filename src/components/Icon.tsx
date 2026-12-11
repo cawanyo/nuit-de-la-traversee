@@ -22,6 +22,12 @@ const paths: Record<string, React.ReactNode> = {
   ticket: (
     <path d="M3.5 6.5h17v3.5a2 2 0 0 0 0 4v3.5h-17V14a2 2 0 0 0 0-4V6.5ZM15 6.5v11" />
   ),
+  gift: (
+    <>
+      <path d="M4 9.5h16v3H4zM5.5 12.5v8h13v-8M12 9.5v11" />
+      <path d="M12 9.5S10.5 4 8 4.5 7 9.5 12 9.5Zm0 0s1.5-5.5 4-5 1 5-4 5Z" />
+    </>
+  ),
   music: (
     <>
       <path d="M9 18V5.5l10-2V16" />

@@ -6,7 +6,8 @@ import { z } from "zod";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/auth";
 import { newId, read, write } from "@/lib/db";
 import { removeUpload, saveUpload } from "@/lib/uploads";
-import type { Course } from "@/lib/types";
+import type { Course, PrizeKind } from "@/lib/types";
+import { takenNumbers } from "@/lib/raffle";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -182,6 +183,76 @@ export async function setPreorderStatus(fd: FormData) {
     const o = db.preorders.find((x) => x.id === id);
     if (o) o.status = status;
   });
+  revalidatePath("/organisateur", "layout");
+}
+
+/* Tombola */
+
+const RAFFLE = "/organisateur/tombola";
+
+export async function saveRaffle(fd: FormData) {
+  await requireAdmin();
+  const price = cents(s(fd, "price"));
+  const first = Number(s(fd, "firstTicket"));
+  const last = Number(s(fd, "lastTicket"));
+  const max = Number(s(fd, "maxPerOrder"));
+  const draw = s(fd, "drawTime");
+  if (price === null || price === 0) done(RAFFLE, "Prix du ticket invalide, par exemple 10", "err");
+  if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last - first >= 5000)
+    done(RAFFLE, "Numéros invalides : le dernier doit suivre le premier, par exemple 101 et 200", "err");
+  if (!Number.isInteger(max) || max < 1 || max > 100) done(RAFFLE, "Maximum par réservation invalide, entre 1 et 100", "err");
+  if (draw && !/^\d{2}:\d{2}$/.test(draw)) done(RAFFLE, "Heure du tirage invalide", "err");
+  const error = await write((db) => {
+    // Numbers already handed out must stay inside the range.
+    const outside = [...takenNumbers(db.ticketOrders)].filter((n) => n < first || n > last);
+    if (outside.length) return `Les numéros ${outside.slice(0, 5).join(", ")} sont déjà réservés : gardez-les dans la plage`;
+    db.raffle = {
+      open: fd.get("open") === "on",
+      priceCents: price!,
+      firstTicket: first,
+      lastTicket: last,
+      maxPerOrder: max,
+      drawTime: draw,
+      paymentNote: s(fd, "paymentNote") || db.raffle.paymentNote,
+    };
+    return null;
+  });
+  if (error) done(RAFFLE, error, "err");
+  done(RAFFLE, "Tombola enregistrée");
+}
+
+export async function saveLots(fd: FormData) {
+  await requireAdmin();
+  const ids = fd.getAll("id").map(String);
+  const lots = ids
+    .map((id, i) => ({
+      id: id || newId(),
+      kind: (String(fd.getAll("kind")[i]) === "prestation" ? "prestation" : "lot") as PrizeKind,
+      title: String(fd.getAll("title")[i] ?? "").trim(),
+      description: String(fd.getAll("description")[i] ?? "").trim(),
+    }))
+    .filter((l) => l.title);
+  await write((db) => void (db.lots = lots));
+  done(RAFFLE, "Lots enregistrés");
+}
+
+export async function setTicketStatus(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  const status = s(fd, "status");
+  if (status !== "réservée" && status !== "payée" && status !== "annulée") return;
+  const error = await write((db) => {
+    const o = db.ticketOrders.find((x) => x.id === id);
+    if (!o) return null;
+    // Bringing a cancelled order back only works if its numbers are still free.
+    if (o.status === "annulée" && status !== "annulée") {
+      const taken = takenNumbers(db.ticketOrders);
+      if (o.numbers.some((n) => taken.has(n))) return "Ces numéros ont été repris par une autre réservation";
+    }
+    o.status = status;
+    return null;
+  });
+  if (error) done(RAFFLE, error, "err");
   revalidatePath("/organisateur", "layout");
 }
 

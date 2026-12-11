@@ -8,7 +8,9 @@ type FieldDef = {
   name: string;
   label: string;
   width?: string;
-  type?: "text" | "time" | "textarea" | "check";
+  type?: "text" | "time" | "textarea" | "check" | "select";
+  /** For a select: value and label of each choice. */
+  options?: [string, string][];
 };
 
 type Row = Record<string, string | boolean | undefined> & { id: string };
@@ -51,7 +53,15 @@ export function RepeatRows({ rows: initial, fields, addLabel }: { rows: Row[]; f
                   <label htmlFor={id} className="!text-[0.62rem]">
                     {f.label}
                   </label>
-                  {f.type === "textarea" ? (
+                  {f.type === "select" ? (
+                    <select id={id} name={f.name} defaultValue={String(val ?? f.options?.[0]?.[0] ?? "")} className="input">
+                      {f.options?.map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  ) : f.type === "textarea" ? (
                     <textarea id={id} name={f.name} defaultValue={String(val ?? "")} rows={2} className="input !min-h-0" />
                   ) : (
                     <input id={id} name={f.name} type={f.type ?? "text"} defaultValue={String(val ?? "")} className="input" />

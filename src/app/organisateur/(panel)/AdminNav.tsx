@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/organisateur/inscriptions", label: "Inscriptions", icon: "users" },
   { href: "/organisateur/precommandes", label: "Pré-commandes", icon: "ticket" },
   { href: "/organisateur/traiteur", label: "Traiteur et menu", icon: "plate" },
+  { href: "/organisateur/tombola", label: "Tombola", icon: "gift" },
   { href: "/organisateur/programme", label: "Programme", icon: "list" },
   { href: "/organisateur/evenement", label: "Événement et FAQ", icon: "settings" },
 ];

@@ -11,7 +11,7 @@ import { Photo } from "@/components/ui";
 export const instant = false;
 
 export default async function Home() {
-  const { event, programme, caterer, menu, formulas } = await readContent();
+  const { event, programme, caterer, menu, formulas, raffle, lots } = await readContent();
   const keyMoments = programme.filter((p) => ["20:30", "23:30", "23:59", "00:00", "00:30"].includes(p.time));
   const sets = formulas.filter((f) => formulaOrderable(f, menu)).slice(0, 3);
 
@@ -34,8 +34,7 @@ export default async function Home() {
               Le programme de la nuit, <em className="italic text-champagne">jusqu&apos;à minuit</em> et au-delà
             </h2>
             <p className="max-w-lg text-sand">
-              Chorales, prière et louange s&apos;enchaînent jusqu&apos;au compte à rebours. À minuit, toute la salle
-              passe en {Number(event.date.slice(0, 4)) + 1} en chantant.
+              Rentrons dans la nouvelle année dans l&apos;action de grâce. La soirée est ouverte à tous, mais l&apos;inscription est obligatoire.
             </p>
             <Countdown date={event.date} />
           </div>
@@ -94,6 +93,39 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {/* Tombola */}
+      {lots.length > 0 && (
+        <section className="border-t border-line py-[clamp(5rem,12vh,8rem)]">
+          <div className="wrap grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
+            <div className="grid min-w-0 gap-8">
+              <h2 className="display text-title text-cream">
+                La tombola, <em className="italic text-champagne">{lots.length} lots à gagner</em>
+              </h2>
+              <p className="max-w-md text-sand">
+                {formatEuro(raffle.priceCents)} le ticket, numéros {raffle.firstTicket} à {raffle.lastTicket}. Réservez en ligne, vos
+                numéros arrivent par email, et vous réglez sur place.
+              </p>
+              <Link href="/tombola" className="btn btn-primary w-full px-4 tracking-[0.16em] sm:w-fit sm:px-6 sm:tracking-[0.24em]">
+                Voir les lots <Icon name="arrow" size={16} />
+              </Link>
+            </div>
+            <ul className="border-t border-line">
+              {lots.slice(0, 5).map((l, i) => (
+                <li key={l.id} className="grid grid-cols-[2.75rem_1fr] items-baseline gap-3 border-b border-line py-4">
+                  <span className="display num text-2xl text-champagne">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-cream">{l.title}</span>
+                </li>
+              ))}
+              {lots.length > 5 && (
+                <li className="py-4 text-sm text-muted">
+                  Et {lots.length - 5} autre{lots.length - 5 > 1 ? "s" : ""}, à découvrir sur la page Tombola.
+                </li>
+              )}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* Close */}
       <section className="relative overflow-hidden border-t border-line py-[clamp(6rem,16vh,10rem)]">
