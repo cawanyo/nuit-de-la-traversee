@@ -50,6 +50,8 @@ export type Caterer = {
   image: string;
   /** When false, the menu stays visible but the pre-order form is closed. */
   preorderOpen: boolean;
+  /** Dishes can also be ordered one by one; when false, only set menus are offered. */
+  aLaCarte: boolean;
   /** Shown above the order form, e.g. when and where to collect. */
   pickupNote: string;
 };
@@ -98,10 +100,14 @@ export type Faq = { id: string; question: string; answer: string };
 
 /* Tombola */
 
-export type PrizeKind = "lot" | "prestation";
-
 /** One prize of the raffle; the list order is the order shown on the site. */
-export type Prize = { id: string; kind: PrizeKind; title: string; description: string };
+export type Prize = {
+  id: string;
+  title: string;
+  description: string;
+  /** Uploaded photo; empty means the drawn cover only. */
+  image: string;
+};
 
 export type Raffle = {
   /** Tickets can be reserved on the site. */

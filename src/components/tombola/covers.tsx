@@ -2,7 +2,8 @@ import type { Prize } from "@/lib/types";
 
 /*
  * Every prize is drawn as a box: a narrow spine for the shelf and a front cover that turns out of it.
- * Both are plain SVG in the site's colours, so they stay sharp at any size and need no image files.
+ * Both are plain SVG in the site's colours, so they stay sharp at any size. A prize with a photo
+ * shows it on its cover in place of the drawn motif.
  * Each prize gets a palette and a motif from its position, so neighbours on the shelf never match.
  */
 
@@ -27,7 +28,6 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const SERIF = "var(--font-cormorant), Georgia, serif";
 const SANS = "var(--font-jost), system-ui, sans-serif";
 
-export const kindLabel = (p: Prize) => (p.kind === "prestation" ? "Prestation" : "Lot");
 export const lotNumber = (i: number) => String(i + 1).padStart(2, "0");
 
 /** Splits a title into lines of at most `max` characters, on word boundaries. */
@@ -131,7 +131,7 @@ export function CoverArt({ prize, index }: { prize: Prize; index: number }) {
   const len = prize.title.length;
   const size = len <= 18 ? 70 : len <= 34 ? 58 : len <= 60 ? 46 : 38;
   const rows = lines(prize.title, Math.floor(400 / (size * 0.45)));
-  const kind = kindLabel(prize).toUpperCase();
+  const kind = "LOT";
   return (
     <g color={bg}>
       <rect width={COVER_W} height={COVER_H} fill={bg} />
@@ -150,7 +150,15 @@ export function CoverArt({ prize, index }: { prize: Prize; index: number }) {
           </tspan>
         ))}
       </text>
-      <Motif i={index} x={40} y={500} w={COVER_W - 80} h={290} fg={fg} accent={accent} />
+      {prize.image ? (
+        <>
+          {/* "slice" fills the frame and crops the overflow, like object-fit: cover. */}
+          <image href={prize.image} x="40" y="420" width={COVER_W - 80} height="370" preserveAspectRatio="xMidYMid slice" />
+          <rect x="40" y="420" width={COVER_W - 80} height="370" fill="none" stroke={fg} strokeWidth="1.5" />
+        </>
+      ) : (
+        <Motif i={index} x={40} y={500} w={COVER_W - 80} h={290} fg={fg} accent={accent} />
+      )}
       <rect x="40" y="818" width={kind.length * 11.5 + 28} height="40" fill="none" stroke={fg} strokeWidth="1.5" />
       <text x="54" y="844" fill={fg} fontFamily={SANS} fontSize="15" fontWeight="500" letterSpacing="3.5">
         {kind}
@@ -182,7 +190,7 @@ export function SpineArt({ prize, index }: { prize: Prize; index: number }) {
       </text>
       <rect x="28" y="776" width={SPINE_W - 56} height="34" fill="none" stroke={fg} strokeWidth="1.5" />
       <text x={SPINE_W / 2} y="799" fill={fg} fontFamily={SANS} fontSize="13" fontWeight="500" letterSpacing="2.5" textAnchor="middle">
-        {prize.kind === "prestation" ? "PREST." : "LOT"}
+        LOT
       </text>
     </svg>
   );

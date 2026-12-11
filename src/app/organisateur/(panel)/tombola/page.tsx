@@ -5,7 +5,8 @@ import type { TicketOrder } from "@/lib/types";
 import { AdminHeader, Badge, DataTable, Empty, iconButton } from "@/components/admin";
 import { Icon } from "@/components/Icon";
 import { RepeatRows } from "../RepeatRows";
-import { saveLots, saveRaffle, setTicketStatus } from "../../actions";
+import { PhotoField } from "../PhotoField";
+import { saveLotPhoto, saveLots, saveRaffle, setTicketStatus } from "../../actions";
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
@@ -85,9 +86,8 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
         <form action={saveLots} className="grid gap-6">
           <RepeatRows
             addLabel="Ajouter un lot"
-            rows={lots.map((l) => ({ id: l.id, kind: l.kind, title: l.title, description: l.description }))}
+            rows={lots.map((l) => ({ id: l.id, title: l.title, description: l.description }))}
             fields={[
-              { name: "kind", label: "Type", type: "select", width: "9rem", options: [["lot", "Lot"], ["prestation", "Prestation"]] },
               { name: "title", label: "Intitulé", width: "1.3fr" },
               { name: "description", label: "Description", type: "textarea", width: "2fr" },
             ]}
@@ -95,6 +95,31 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
           <button className="btn btn-primary w-fit">Enregistrer les lots</button>
         </form>
       </section>
+
+      {lots.length > 0 && (
+        <section aria-labelledby="t-photos" className="mt-14">
+          <h2 id="t-photos" className="display text-3xl text-cream">
+            Photos des lots
+          </h2>
+          <p className="mb-6 mt-2 text-sand">
+            Facultatif. Une photo remplace le dessin sur la boîte du lot et s&apos;affiche en grand quand on l&apos;ouvre. Les photos
+            en hauteur rendent le mieux.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {lots.map((l, i) => (
+              <form key={`${l.id}-${l.image}`} action={saveLotPhoto} className="panel grid content-start gap-4 p-5">
+                <input type="hidden" name="id" value={l.id} />
+                <p className="text-cream">
+                  <span className="num mr-2 text-champagne">{String(i + 1).padStart(2, "0")}</span>
+                  {l.title}
+                </p>
+                <PhotoField current={l.image} label="Photo du lot" />
+                <button className="btn btn-ghost w-fit">Enregistrer la photo</button>
+              </form>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="t-resa" className="mt-14">
         <h2 id="t-resa" className="display mb-6 text-3xl text-cream">

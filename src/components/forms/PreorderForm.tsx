@@ -13,13 +13,13 @@ const euro = (cents: number) => new Intl.NumberFormat("fr-FR", { style: "currenc
 type Picked = { key: number; formulaId: string; choices: Partial<Record<Course, string>> };
 
 /** The order being edited, as a cart. Items no longer on the menu are left out and reported. */
-function fromOrder(order: Preorder, menu: Dish[], formulas: Formula[]) {
+function fromOrder(order: Preorder, menu: Dish[], formulas: Formula[], aLaCarte: boolean) {
   const qty: Record<string, number> = {};
   const picked: Picked[] = [];
   let dropped = false;
   for (const l of order.lines) {
     if (l.kind === "dish") {
-      if (menu.some((d) => d.id === l.dishId)) qty[l.dishId] = (qty[l.dishId] ?? 0) + l.quantity;
+      if (aLaCarte && menu.some((d) => d.id === l.dishId)) qty[l.dishId] = (qty[l.dishId] ?? 0) + l.quantity;
       else dropped = true;
     } else {
       const f = formulas.find((x) => x.id === l.formulaId);
@@ -35,17 +35,20 @@ export function PreorderForm({
   menu,
   formulas,
   open,
+  aLaCarte,
   pickupNote,
   order,
 }: {
   menu: Dish[];
   formulas: Formula[];
   open: boolean;
+  /** Dishes can also be ordered one by one; otherwise only the set menus are offered. */
+  aLaCarte: boolean;
   pickupNote: string;
   /** Set when the guest edits an existing order. */
   order?: Preorder;
 }) {
-  const [start] = useState(() => (order ? fromOrder(order, menu, formulas) : { qty: {}, picked: [], dropped: false }));
+  const [start] = useState(() => (order ? fromOrder(order, menu, formulas, aLaCarte) : { qty: {}, picked: [], dropped: false }));
   const [state, action] = useActionState<FormState, FormData>(placePreorder, {});
   const [cancelState, cancelAction, cancelling] = useActionState<FormState, FormData>(cancelOwnPreorder, {});
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -216,6 +219,7 @@ export function PreorderForm({
           </section>
         )}
 
+        {aLaCarte && (
         <section aria-labelledby="t-carte" className="grid gap-10">
           <h2 id="t-carte" className="display text-title text-cream">
             À la carte
@@ -257,6 +261,10 @@ export function PreorderForm({
             );
           })}
         </section>
+        )}
+        {!aLaCarte && orderable.length === 0 && (
+          <p className="text-sand">Les formules seront bientôt annoncées.</p>
+        )}
       </div>
 
       <aside id="commande" aria-labelledby="t-commande" className="scroll-mt-28 lg:sticky lg:top-28 lg:self-start">
@@ -280,7 +288,7 @@ export function PreorderForm({
               </p>
             )}
             {empty ? (
-              <p className="text-sand">Ajoutez une formule ou des plats à la carte.</p>
+              <p className="text-sand">{aLaCarte ? "Ajoutez une formule ou des plats à la carte." : "Choisissez vos plats dans une formule, puis ajoutez-la."}</p>
             ) : (
               <ul className="border-t border-line">
                 {picked.map((p) => {

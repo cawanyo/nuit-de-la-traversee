@@ -6,7 +6,7 @@ import { z } from "zod";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/auth";
 import { newId, read, write } from "@/lib/db";
 import { removeUpload, saveUpload } from "@/lib/uploads";
-import type { Course, PrizeKind } from "@/lib/types";
+import type { Course } from "@/lib/types";
 import { takenNumbers } from "@/lib/raffle";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -101,6 +101,7 @@ export async function saveCaterer(fd: FormData) {
       description: s(fd, "description"),
       pickupNote: s(fd, "pickupNote"),
       preorderOpen: fd.get("preorderOpen") === "on",
+      aLaCarte: fd.get("aLaCarte") === "on",
       image,
     };
   });
@@ -224,16 +225,37 @@ export async function saveRaffle(fd: FormData) {
 export async function saveLots(fd: FormData) {
   await requireAdmin();
   const ids = fd.getAll("id").map(String);
-  const lots = ids
+  const rows = ids
     .map((id, i) => ({
       id: id || newId(),
-      kind: (String(fd.getAll("kind")[i]) === "prestation" ? "prestation" : "lot") as PrizeKind,
       title: String(fd.getAll("title")[i] ?? "").trim(),
       description: String(fd.getAll("description")[i] ?? "").trim(),
     }))
     .filter((l) => l.title);
-  await write((db) => void (db.lots = lots));
+  const dropped = await write((db) => {
+    // Photos are set on their own forms: keep each lot's photo, and let go of those of removed lots.
+    const photo = new Map(db.lots.map((l) => [l.id, l.image]));
+    const kept = new Set(rows.map((r) => r.id));
+    const gone = db.lots.filter((l) => !kept.has(l.id) && l.image).map((l) => l.image);
+    db.lots = rows.map((r) => ({ ...r, image: photo.get(r.id) ?? "" }));
+    return gone;
+  });
+  await Promise.all(dropped.map((src) => removeUpload(src)));
   done(RAFFLE, "Lots enregistrés");
+}
+
+export async function saveLotPhoto(fd: FormData) {
+  await requireAdmin();
+  const id = s(fd, "id");
+  const { lots } = await read();
+  const lot = lots.find((l) => l.id === id);
+  if (!lot) done(RAFFLE, "Ce lot n'existe plus", "err");
+  const image = await nextPhoto(fd, lot!.image, RAFFLE);
+  await write((db) => {
+    const l = db.lots.find((x) => x.id === id);
+    if (l) l.image = image;
+  });
+  done(RAFFLE, image ? "Photo enregistrée" : "Photo retirée");
 }
 
 export async function setTicketStatus(fd: FormData) {

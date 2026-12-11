@@ -58,6 +58,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ toke
           menu={menu.filter((d) => d.available)}
           formulas={formulas.filter((f) => formulaOrderable(f, menu))}
           open={caterer.preorderOpen}
+          aLaCarte={caterer.aLaCarte}
           pickupNote={caterer.pickupNote}
           order={order}
         />

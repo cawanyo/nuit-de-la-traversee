@@ -125,6 +125,8 @@ export async function placePreorder(_: FormState, fd: FormData): Promise<FormSta
 
   const result = await write((db) => {
     if (!db.caterer.preorderOpen) return { error: "Les pré-commandes sont fermées : la commande ne peut plus être modifiée." };
+    if (!db.caterer.aLaCarte && Object.values(cart.dishes ?? {}).some((n) => Number(n) > 0))
+      return { error: "Les plats ne se commandent plus à l'unité : choisissez une formule." };
     const priced = priceCart(cart, db.menu, db.formulas);
     if ("error" in priced) return priced;
     const details = { name: parsed.data.name, email: parsed.data.email, note: parsed.data.note || undefined, ...priced };

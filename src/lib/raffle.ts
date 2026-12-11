@@ -20,4 +20,3 @@ export function allocate(raffle: Raffle, orders: TicketOrder[], quantity: number
   return out.length === quantity ? out : null;
 }
 
-export const PRIZE_KIND_LABEL = { lot: "Lot", prestation: "Prestation" } as const;

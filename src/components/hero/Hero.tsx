@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Icon } from "../Icon";
 import { Drum } from "./Drum";
 
-export type HeroFact = { icon: string; label: string; value: string };
+export type HeroFact = { icon: string; label: string; value: string; detail?: string };
 
 export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[] }) {
   return (
@@ -31,8 +31,7 @@ export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[
             Nuit de la <em className="font-normal italic text-champagne">Traversée</em>
           </h1>
           <p className="enter max-w-md text-lg text-sand" style={{ "--i": 2 } as React.CSSProperties}>
-            La soirée gospel du 31 décembre. Louange, chorales et Village des Saveurs pour passer
-            minuit ensemble.
+            Louange, Danse, Prière et Communion fraternelle
           </p>
           <div className="enter flex flex-wrap gap-3" style={{ "--i": 3 } as React.CSSProperties}>
             <Link href="/inscription" className="btn btn-primary">
@@ -58,7 +57,8 @@ export function Hero({ dateLabel, facts }: { dateLabel: string; facts: HeroFact[
               </span>
               <div className="min-w-0">
                 <p className="caps text-[0.64rem] text-muted">{f.label}</p>
-                <p className="num truncate text-cream">{f.value}</p>
+                <p className="num text-cream">{f.value}</p>
+                {f.detail && <p className="text-sm text-sand">{f.detail}</p>}
               </div>
             </div>
           ))}

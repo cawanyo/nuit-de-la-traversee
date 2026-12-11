@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { readContent } from "@/lib/db";
 import { CATERER_PHOTO, formulaOrderable } from "@/lib/menu";
-import { formatEuro, formatLongDate, formatShortDate, formatTime } from "@/lib/format";
+import { formatEuro, formatLongDate, formatShortDate, formatTime, isPlaceholder } from "@/lib/format";
 import { Hero } from "@/components/hero/Hero";
 import { Countdown } from "@/components/Countdown";
 import { Icon } from "@/components/Icon";
@@ -21,8 +21,8 @@ export default async function Home() {
         dateLabel={`${formatShortDate(event.date)} · ${formatTime(event.doorsOpen)} → ${formatTime(event.end)}`}
         facts={[
           { icon: "calendar", label: "Date", value: formatLongDate(event.date).replace(/^./, (c) => c.toUpperCase()) },
-          { icon: "clock", label: "Horaires", value: `Portes ${formatTime(event.doorsOpen)} · Louange ${formatTime(event.start)}` },
-          { icon: "pin", label: "Lieu", value: `${event.venueName}, ${event.city}` },
+          { icon: "clock", label: "Horaires", value: `De ${formatTime(event.doorsOpen)} à ${formatTime(event.end)}` },
+          { icon: "pin", label: "Lieu", value: event.venueName, detail: [event.street, event.city].filter((v) => v && !isPlaceholder(v)).join(", ") || undefined },
         ]}
       />
 

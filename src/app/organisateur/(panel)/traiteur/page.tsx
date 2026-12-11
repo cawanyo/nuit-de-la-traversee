@@ -43,6 +43,13 @@ export default async function TraiteurAdmin() {
               <input type="checkbox" name="preorderOpen" defaultChecked={caterer.preorderOpen} className={check} />
               Pré-commandes ouvertes
             </label>
+            <label className="flex cursor-pointer items-start gap-3 text-cream">
+              <input type="checkbox" name="aLaCarte" defaultChecked={caterer.aLaCarte} className={`${check} mt-0.5`} />
+              <span>
+                Proposer aussi le menu à la carte
+                <span className="block text-sm text-muted">Décoché, le site ne propose que les formules : les plats servent seulement aux choix dans les formules.</span>
+              </span>
+            </label>
             <button className="btn btn-primary w-fit">Enregistrer le traiteur</button>
           </div>
         </form>

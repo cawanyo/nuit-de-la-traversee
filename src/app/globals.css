@@ -354,51 +354,6 @@ p {
   }
 }
 
-.shelf-tabs-row {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 0.5rem;
-}
-.shelf-tabs {
-  position: relative;
-  display: flex;
-}
-.shelf-tab {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0 1.1rem;
-  margin-left: -1px;
-  border: 1px solid var(--color-line-strong);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--color-sand);
-  transition: color 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.shelf-tab.is-on {
-  color: var(--color-ink);
-}
-.shelf-tab:focus-visible {
-  outline: 2px solid var(--color-champagne);
-  outline-offset: 2px;
-}
-.shelf-tab-bar {
-  position: absolute;
-  inset-block: 0;
-  left: -1px;
-  width: 0;
-  background: var(--color-terracotta);
-  transition:
-    width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
 .shelf-view {
   position: relative;
   height: calc(var(--H) + 80px);

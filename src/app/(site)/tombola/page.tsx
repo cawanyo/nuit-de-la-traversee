@@ -11,7 +11,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Tombola",
-  description: "Les lots et prestations de la tombola de la Nuit de la Traversée. Réservez vos tickets en ligne et réglez sur place.",
+  description: "Les lots de la tombola de la Nuit de la Traversée. Réservez vos tickets en ligne et réglez sur place.",
 };
 
 export default async function TombolaPage() {
@@ -34,7 +34,7 @@ export default async function TombolaPage() {
             La tombola <em className="italic text-champagne">de la Traversée</em>
           </h1>
           <p className="enter max-w-xl text-lg text-sand" style={{ "--i": 1 } as React.CSSProperties}>
-            {lots.length} lots et prestations à gagner. {price} le ticket, numéros {raffle.firstTicket} à {raffle.lastTicket}
+            {lots.length} lots à gagner. {price} le ticket, numéros {raffle.firstTicket} à {raffle.lastTicket}
             {draw ? `, ${draw}` : ""}.
           </p>
           {open && (

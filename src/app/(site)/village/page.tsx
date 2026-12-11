@@ -40,7 +40,7 @@ export default async function VillagePage() {
         </Link>
       </PageIntro>
       <div className="border-t border-line">
-        <PreorderForm menu={dishes} formulas={sets} open={caterer.preorderOpen} pickupNote={caterer.pickupNote} />
+        <PreorderForm menu={dishes} formulas={sets} open={caterer.preorderOpen} aLaCarte={caterer.aLaCarte} pickupNote={caterer.pickupNote} />
       </div>
     </>
   );

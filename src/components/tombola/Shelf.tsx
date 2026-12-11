@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { Prize, PrizeKind } from "@/lib/types";
+import type { Prize } from "@/lib/types";
 import { Icon } from "@/components/Icon";
-import { COVER_H, COVER_W, CoverArt, CoverSvg, SpineArt, kindLabel, lotNumber } from "./covers";
+import { COVER_H, COVER_W, CoverArt, CoverSvg, SpineArt, lotNumber } from "./covers";
 
 /*
  * The prizes as an endless shelf of boxes standing spine out. The current one is pulled out and turned
- * in 3D so its cover faces the visitor. Click a spine, the arrows, a tab, drag or use the arrow keys to
+ * in 3D so its cover faces the visitor. Click a spine, the arrows, drag or use the arrow keys to
  * move along; open the cover to read the prize on a sheet that grows out of it.
  *
  * One requestAnimationFrame loop drives the shelf and sleeps once everything has settled.
@@ -18,10 +18,6 @@ import { COVER_H, COVER_W, CoverArt, CoverSvg, SpineArt, kindLabel, lotNumber } 
 const EASE = "cubic-bezier(.2,.8,.2,1)";
 const SHEET_EASE = "cubic-bezier(.76,0,.18,1)";
 const TILT_Z = -4.5;
-const KINDS: { kind: PrizeKind; label: string }[] = [
-  { kind: "lot", label: "Lots" },
-  { kind: "prestation", label: "Prestations" },
-];
 
 // Ink blots that reveal the poster on the detail sheet: centre and delay in ms.
 const BLOTS: [number, number, number][] = [
@@ -44,7 +40,7 @@ type Props = { lots: Prize[]; priceLabel: string; drawLabel: string; ticketsOpen
 export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props) {
   // A refresh of the page (after a reservation, say) sends an equal list as a new array:
   // keep the first one, so the shelf does not reset unless the prizes really changed.
-  const key = fresh.map((l) => `${l.id}\u0000${l.kind}\u0000${l.title}\u0000${l.description}`).join("\u0001");
+  const key = fresh.map((l) => `${l.id}\u0000${l.title}\u0000${l.description}\u0000${l.image}`).join("\u0001");
   const [kept, setKept] = useState({ key, lots: fresh });
   if (kept.key !== key) setKept({ key, lots: fresh });
   const lots = kept.key === key ? kept.lots : fresh;
@@ -60,12 +56,10 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
   const posRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLButtonElement>(null);
   const discRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLSpanElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const blotRefs = useRef<(SVGCircleElement | null)[]>([]);
-  const api = useRef<{ move: (by: number) => void; jump: (kind: PrizeKind) => void; open: () => void; close: (then?: () => void) => void } | null>(null);
+  const api = useRef<{ move: (by: number) => void; open: () => void; close: (then?: () => void) => void } | null>(null);
 
   const [detail, setDetail] = useState<number | null>(null);
   // The sheet is portalled to <body>, which only exists in the browser.
@@ -158,29 +152,12 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
       }
     };
 
-    /* Tabs: the terracotta block slides to the kind of the current prize. */
-    const setTab = (kind: PrizeKind) => {
-      const tabs = tabsRef.current;
-      const bar = barRef.current;
-      if (!tabs || !bar) return;
-      tabs.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
-        const on = b.dataset.kind === kind;
-        b.classList.toggle("is-on", on);
-        b.setAttribute("aria-pressed", String(on));
-        if (on) {
-          bar.style.width = `${b.offsetWidth}px`;
-          bar.style.transform = `translateX(${b.offsetLeft}px)`;
-        }
-      });
-    };
-
     const setActive = (i: number, dir: number, animate: boolean) => {
       st.active = i;
       const p = lots[i];
       swap(titleRef.current, p.title, dir, animate);
-      swap(subRef.current, `${kindLabel(p)} · N° ${lotNumber(i)}`, dir, animate);
+      swap(subRef.current, `Lot · N° ${lotNumber(i)}`, dir, animate);
       swap(posRef.current, `${lotNumber(i)} / ${lotNumber(N - 1)}`, dir, animate);
-      setTab(p.kind);
     };
 
     const frame = (now: number) => {
@@ -280,15 +257,6 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
       st.T = Math.round(st.T) + by;
       wake();
     };
-    const jump = (kind: PrizeKind) => {
-      const j = lots.findIndex((p) => p.kind === kind);
-      if (j < 0) return;
-      const a = Math.round(st.T);
-      let delta = mod(j - a, N);
-      if (delta > N / 2) delta -= N;
-      st.T = a + delta;
-      wake();
-    };
 
     /* Opening a prize: a sheet grows out of the cover, straightening as it fills the screen. */
     const coverRect = () => {
@@ -379,7 +347,7 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
       a.onfinish = done;
     };
 
-    api.current = { move, jump, open, close };
+    api.current = { move, open, close };
 
     /* Inputs */
     const pos = (e: PointerEvent | MouseEvent) => {
@@ -500,8 +468,6 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
     ro.observe(view);
     measure();
     setActive(mod(Math.round(st.s), N), 1, false);
-    // The tab bar needs the fonts to measure its tabs.
-    document.fonts?.ready.then(() => setTab(lots[st.active].kind));
 
     return () => {
       cancelAnimationFrame(st.raf);
@@ -522,7 +488,6 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
   }, [N, copies, total, lots]);
 
   if (N === 0) return null;
-  const kinds = KINDS.filter((k) => lots.some((p) => p.kind === k.kind));
   const p = detail === null ? null : lots[detail];
 
   return (
@@ -531,24 +496,11 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
       <ol className="sr-only">
         {lots.map((l, i) => (
           <li key={l.id}>
-            {kindLabel(l)} n° {i + 1} : {l.title}
+            Lot n° {i + 1} : {l.title}
             {l.description ? `. ${l.description}` : ""}
           </li>
         ))}
       </ol>
-
-      {kinds.length > 1 && (
-        <div className="shelf-tabs-row">
-          <div ref={tabsRef} className="shelf-tabs" role="group" aria-label="Aller aux">
-            <span ref={barRef} aria-hidden className="shelf-tab-bar" />
-            {kinds.map((k) => (
-              <button key={k.kind} type="button" data-kind={k.kind} aria-pressed="false" onClick={() => api.current?.jump(k.kind)} className="shelf-tab">
-                {k.label} <span className="num opacity-70">{lots.filter((l) => l.kind === k.kind).length}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div
         ref={viewRef}
@@ -603,7 +555,7 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
                 <div className="lot-text rise">
                   <div className="lot-mask">
                     <p className="caps text-terracotta-bright">
-                      {kindLabel(p)} · N° {lotNumber(detail)}
+                      Lot · N° {lotNumber(detail)}
                     </p>
                   </div>
                   <div className="lot-mask">
@@ -658,7 +610,11 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
                       </clipPath>
                     </defs>
                     <g clipPath="url(#lot-clip)" mask="url(#lot-mask)">
-                      <CoverArt prize={p} index={detail} />
+                      {p.image ? (
+                        <image href={p.image} width={COVER_W} height={COVER_H} preserveAspectRatio="xMidYMid slice" />
+                      ) : (
+                        <CoverArt prize={p} index={detail} />
+                      )}
                     </g>
                   </svg>
                 </div>

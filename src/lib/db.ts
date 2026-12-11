@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import postgres from "postgres";
-import type { Db, Dish } from "./types";
+import type { Db, Dish, Prize } from "./types";
 import { seed } from "./seed";
 import { ticketStock } from "./raffle";
 
@@ -36,6 +36,11 @@ function normalize(stored: Partial<Db>): Db {
   // Dishes no longer carry photos.
   for (const d of db.menu as (Dish & { image?: string })[]) delete d.image;
   for (const k of RETIRED_EVENT) delete (db.event as unknown as Record<string, unknown>)[k];
+  // Prizes are no longer split into lots and services, and may carry a photo.
+  for (const l of db.lots as (Prize & { kind?: string })[]) {
+    delete l.kind;
+    l.image ??= "";
+  }
   return db;
 }
 
