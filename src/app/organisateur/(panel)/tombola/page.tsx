@@ -7,6 +7,7 @@ import { AdminHeader, Badge, DataTable, Empty, iconButton } from "@/components/a
 import { Icon } from "@/components/Icon";
 import { RepeatRows } from "../RepeatRows";
 import { PhotoField } from "../PhotoField";
+import { LOT_PHOTOS } from "@/lib/lot-photos";
 import { saveLotPhoto, saveLots, saveRaffle, setTicketStatus } from "../../actions";
 
 // Reads live event data on each request; a short wait on navigation is expected.
@@ -118,8 +119,8 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
             Photos des lots
           </h2>
           <p className="mb-6 mt-2 text-sand">
-            Facultatif. Une photo remplace le dessin sur la boîte du lot et s&apos;affiche en grand quand on l&apos;ouvre. Les photos
-            en hauteur rendent le mieux.
+            Chaque lot de départ a une photo d&apos;illustration proposée. Ajoutez la vraie photo du lot pour la remplacer : elle
+            s&apos;affiche sur la boîte du lot et en grand quand on l&apos;ouvre. Les photos en hauteur rendent le mieux.
           </p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {lots.map((l, i) => (
@@ -129,7 +130,7 @@ export default async function TombolaAdmin({ searchParams }: { searchParams: Pro
                   <span className="num mr-2 text-champagne">{String(i + 1).padStart(2, "0")}</span>
                   {l.title}
                 </p>
-                <PhotoField current={l.image} label="Photo du lot" />
+                <PhotoField current={l.image} label="Photo du lot" fallback={LOT_PHOTOS[l.id]?.src} fallbackNote="Photo proposée : ajoutez la vôtre pour la remplacer" />
                 <button className="btn btn-ghost w-fit">Enregistrer la photo</button>
               </form>
             ))}

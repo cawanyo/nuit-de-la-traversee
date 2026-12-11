@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { Prize } from "@/lib/types";
+import type { ShownPrize } from "@/lib/lot-photos";
 import { Icon } from "@/components/Icon";
 import { COVER_H, COVER_W, CoverArt, CoverSvg, SpineArt, lotNumber } from "./covers";
 
@@ -35,7 +35,7 @@ const smooth = (x: number) => x * x * (3 - 2 * x);
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const B = (r: number) => (Math.abs(r) < 1 ? (r + Math.sin(Math.PI * r) / Math.PI) / 2 : Math.sign(r) * 0.5);
 
-type Props = { lots: Prize[]; priceLabel: string; drawLabel: string; ticketsOpen: boolean };
+type Props = { lots: ShownPrize[]; priceLabel: string; drawLabel: string; ticketsOpen: boolean };
 
 export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props) {
   // A refresh of the page (after a reservation, say) sends an equal list as a new array:
@@ -588,6 +588,16 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
                       >
                         Prendre des tickets · {priceLabel} <Icon name="arrow" size={16} />
                       </button>
+                    </div>
+                  )}
+                  {p.credit && (
+                    <div className="lot-mask">
+                      <p className="text-xs text-muted">
+                        Photo d&apos;illustration :{" "}
+                        <a href={p.credit.page} target="_blank" rel="noopener noreferrer" className="link">
+                          {p.credit.text}
+                        </a>
+                      </p>
                     </div>
                   )}
                 </div>

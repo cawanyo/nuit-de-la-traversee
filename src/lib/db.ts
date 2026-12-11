@@ -8,6 +8,7 @@ import postgres from "postgres";
 import type { Db, Dish, Prize } from "./types";
 import { seed } from "./seed";
 import { ticketStock } from "./raffle";
+import { withPhoto, type ShownPrize } from "./lot-photos";
 
 /*
  * The whole event fits in one JSON document (content, registrations, orders): a few hundred KB at most.
@@ -145,7 +146,9 @@ export async function read(): Promise<Db> {
 }
 
 /** What visitors see: everything but registrations and orders, plus the seats already taken. */
-export type Content = Pick<Db, "event" | "programme" | "caterer" | "menu" | "formulas" | "faq" | "raffle" | "lots"> & {
+export type Content = Pick<Db, "event" | "programme" | "caterer" | "menu" | "formulas" | "faq" | "raffle"> & {
+  /** Each with its photo, or the one proposed for it. */
+  lots: ShownPrize[];
   seatsTaken: number;
   ticketsLeft: number;
 };
@@ -164,7 +167,7 @@ export async function readContent(): Promise<Content> {
   const seatsTaken = db.registrations.filter((r) => r.status === "confirmée").reduce((n, r) => n + r.guests, 0);
   const { event, programme, caterer, menu, formulas, faq, raffle, lots } = db;
   const ticketsLeft = ticketStock(raffle, db.ticketOrders).left;
-  return { event, programme, caterer, menu, formulas, faq, raffle, lots, seatsTaken, ticketsLeft };
+  return { event, programme, caterer, menu, formulas, faq, raffle, lots: lots.map(withPhoto), seatsTaken, ticketsLeft };
 }
 
 /** Run a mutation in order with every other write, then persist it. */
