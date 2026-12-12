@@ -28,12 +28,12 @@ export default async function ContactPage() {
             <p className="enter max-w-sm text-lg text-sand" style={{ "--i": 1 } as React.CSSProperties}>
               Les réponses aux questions qui reviennent le plus. Pour le reste, écrivez-nous.
             </p>
-            {/* <a href={`mailto:${event.contactEmail}`} className="link enter flex w-fit items-center gap-3" style={{ "--i": 2 } as React.CSSProperties}>
+            <a href={`mailto:${event.contactEmail}`} className="link enter flex w-fit items-center gap-3" style={{ "--i": 2 } as React.CSSProperties}>
               <Icon name="mail" size={18} /> {event.contactEmail}
-            </a> */}
-            <p className="link enter flex w-fit items-center gap-3" style={{ "--i": 2 } as React.CSSProperties}>
+            </a>
+            {/* <p className="link enter flex w-fit items-center gap-3" style={{ "--i": 2 } as React.CSSProperties}>
               {event.contactPhone}
-            </p>
+            </p> */}
           </div>
           <div className="enter border-t border-line" style={{ "--i": 3 } as React.CSSProperties}>
             {faq.map((f) => (
