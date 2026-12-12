@@ -21,10 +21,10 @@ export async function SiteFooter() {
           <p className="caps mb-3 text-muted">La soirée</p>
           <p className="first-letter:uppercase">{formatLongDate(event.date)}</p>
           <p className="num">
-            Portes {formatTime(event.doorsOpen)} · Fin vers {formatTime(event.end)}
+            {formatTime(event.doorsOpen)} · {formatTime(event.end)}
           </p>
           <p>{event.venueName}</p>
-          <p>{event.city}</p>
+          <p>{event.street}</p>
           <p>{event.contactPhone}</p>
           {/* <a href={`mailto:${event.contactEmail}`} className="link mt-3 w-fit">
             {event.contactEmail}
