@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import Stripe from "stripe";
 import { read, write } from "./db";
 import { formatEuro, formatTime } from "./format";
@@ -95,6 +96,11 @@ export async function markTicketsPaid(orderId: string) {
   });
   if (!result) return;
   const { order, event, raffle, clash } = result;
+  // The return page and the webhook answer at once; the mails follow.
+  after(() => notifyPaid(order, event, raffle, clash));
+}
+
+async function notifyPaid(order: TicketOrder, event: EventInfo, raffle: Raffle, clash: number[]) {
   if (clash.length) {
     console.error(`[tombola] réservation ${order.id} payée mais numéros déjà repris : ${clash.join(", ")}`);
     await sendMail({

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { ShownPrize } from "@/lib/lot-photos";
+import { sized } from "@/lib/img";
 import { Icon } from "@/components/Icon";
 import { COVER_H, COVER_W, CoverArt, CoverSvg, SpineArt, lotNumber } from "./covers";
 
@@ -158,6 +159,8 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
       swap(titleRef.current, p.title, dir, animate);
       swap(subRef.current, `Lot · N° ${lotNumber(i)}`, dir, animate);
       swap(posRef.current, `${lotNumber(i)} / ${lotNumber(N - 1)}`, dir, animate);
+      // Fetch the large photo of the lot in front, so it is there when the lot opens.
+      if (p.image) new Image().src = sized(p.image, 828);
     };
 
     const frame = (now: number) => {
@@ -621,7 +624,7 @@ export function Shelf({ lots: fresh, priceLabel, drawLabel, ticketsOpen }: Props
                     </defs>
                     <g clipPath="url(#lot-clip)" mask="url(#lot-mask)">
                       {p.image ? (
-                        <image href={p.image} width={COVER_W} height={COVER_H} preserveAspectRatio="xMidYMid slice" />
+                        <image href={sized(p.image, 828)} width={COVER_W} height={COVER_H} preserveAspectRatio="xMidYMid slice" />
                       ) : (
                         <CoverArt prize={p} index={detail} />
                       )}

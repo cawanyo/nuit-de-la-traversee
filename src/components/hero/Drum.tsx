@@ -164,16 +164,20 @@ function createGl(canvas: HTMLCanvasElement, onReady: () => void) {
   const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
   const textures: (WebGLTexture | null)[] = PHOTOS.map(() => null);
   let size = 0;
+  const loaded = PHOTOS.map(() => 0);
 
-  function load(px: number) {
-    const want = px > 700 ? 1280 : 640;
-    if (want <= size) return;
-    size = want;
+  /** Fetches every photo at one width; a smaller one never replaces a larger one already shown. */
+  function fetchAll(w: number, done?: () => void) {
+    let left = PHOTOS.length;
+    const settle = () => --left === 0 && done?.();
     PHOTOS.forEach((p, i) => {
       const img = new Image();
       img.decoding = "async";
-      img.src = `${p.src}-${want}.webp`;
+      img.onerror = settle;
       img.onload = () => {
+        settle();
+        if (loaded[i] >= w) return;
+        loaded[i] = w;
         const tex = textures[i] ?? gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -187,7 +191,18 @@ function createGl(canvas: HTMLCanvasElement, onReady: () => void) {
         textures[i] = tex;
         onReady();
       };
+      img.src = `${p.src}-${w}.webp`;
     });
+  }
+
+  /** Light photos first, so the drum fills fast; the sharp ones only where a tile is drawn large. */
+  function load(px: number) {
+    const want = px > 960 ? 1280 : 640;
+    if (want <= size) return;
+    const first = size === 0;
+    size = want;
+    if (want === 1280 && first) fetchAll(640, () => fetchAll(1280));
+    else fetchAll(want);
   }
 
   function draw(angle: number, l: Layout) {

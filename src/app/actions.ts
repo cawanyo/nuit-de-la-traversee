@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { newId, read, write } from "@/lib/db";
@@ -95,7 +96,8 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
     `Votre numéro d'inscription : ${reg.id.toUpperCase()}. Présentez le QR code de votre PDF à l'entrée.`,
     `Votre PDF d'inscription : ${siteUrl()}${pdf}`,
   ]);
-  await sendMail({ to: reg.email, subject: "Inscription confirmée — Nuit de la Traversée", ...mail });
+  // Mails leave once the answer is sent: the guest never waits on the mail server.
+  after(() => sendMail({ to: reg.email, subject: "Inscription confirmée — Nuit de la Traversée", ...mail }));
   return { ok: true, message: reg.email, values: { firstName: reg.firstName, ref: reg.id.toUpperCase(), pdf } };
 }
 
@@ -153,7 +155,6 @@ export async function placePreorder(_: FormState, fd: FormData): Promise<FormSta
   const { order, event, caterer, changed } = result;
   const ref = order.id.toUpperCase();
   const receipt = `/village/recu/${order.token}`;
-  const pdf = await receiptPdf(order, event, caterer);
   const mail = layoutMail(changed ? "Votre pré-commande est modifiée" : "Votre pré-commande est enregistrée", [
     `Bonjour ${order.name},`,
     changed
@@ -163,11 +164,14 @@ export async function placePreorder(_: FormState, fd: FormData): Promise<FormSta
     `Votre reçu est en pièce jointe, et ici : ${siteUrl()}${receipt}`,
     `Pour modifier ou supprimer votre commande, entrez son numéro (${ref}) sur ${siteUrl()}${MANAGE}`,
   ].filter(Boolean));
-  await sendMail({
-    to: order.email,
-    subject: changed ? "Pré-commande modifiée — Nuit de la Traversée" : "Votre pré-commande — Nuit de la Traversée",
-    ...mail,
-    attachments: [{ filename: `precommande-${ref}.pdf`, content: pdf, contentType: "application/pdf" }],
+  after(async () => {
+    const pdf = await receiptPdf(order, event, caterer);
+    await sendMail({
+      to: order.email,
+      subject: changed ? "Pré-commande modifiée — Nuit de la Traversée" : "Votre pré-commande — Nuit de la Traversée",
+      ...mail,
+      attachments: [{ filename: `precommande-${ref}.pdf`, content: pdf, contentType: "application/pdf" }],
+    });
   });
   return { ok: true, message: order.email, values: { name: order.name, ref, pdf: receipt, total: formatEuro(order.totalCents), changed: changed ? "1" : "" } };
 }
@@ -204,7 +208,7 @@ export async function cancelOwnPreorder(_: FormState, fd: FormData): Promise<For
   if ("error" in result) return { message: result.error };
   const { order } = result;
   const ref = order.id.toUpperCase();
-  await sendMail({
+  after(() => sendMail({
     to: order.email,
     subject: "Pré-commande supprimée — Nuit de la Traversée",
     ...layoutMail("Votre pré-commande est supprimée", [
@@ -212,7 +216,7 @@ export async function cancelOwnPreorder(_: FormState, fd: FormData): Promise<For
       `Votre pré-commande n° ${ref} est supprimée. Vous n'avez rien à régler.`,
       `Vous pouvez en passer une nouvelle sur ${siteUrl()}/village`,
     ]),
-  });
+  }));
   return { ok: true, values: { ref } };
 }
 
@@ -278,7 +282,7 @@ export async function reserveTickets(_: FormState, fd: FormData): Promise<FormSt
     return { ok: true, values: { ...raw, checkout: checkout.url } };
   }
 
-  await sendTickets(order, event, raffle);
+  after(() => sendTickets(order, event, raffle));
   const ref = order.id.toUpperCase();
   return { ok: true, message: order.email, values: { name: order.name, ref, pdf: ticketsLink(order), numbers: order.numbers.join(", "), total: formatEuro(order.amountCents) } };
 }

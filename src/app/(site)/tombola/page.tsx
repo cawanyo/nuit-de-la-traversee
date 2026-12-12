@@ -57,14 +57,11 @@ export default async function TombolaPage() {
             </h2>
             <ol className="grid border-t border-line">
               {[
-                "Choisissez le nombre de tickets et indiquez votre nom et votre email.",
+                "Choisissez vos tickets, indiquez votre nom et votre email.",
                 ...(online
-                  ? [
-                      "Payez par carte sur la page sécurisée de Stripe. Vos numéros vous sont gardés pendant le paiement.",
-                      "Vos numéros s'affichent dès le paiement validé, et le PDF de vos tickets part par email.",
-                    ]
-                  : ["Vos numéros s'affichent aussitôt, et le PDF de vos tickets part par email.", raffle.paymentNote]),
-                draw ? `Le ${draw}, sur scène. Gardez vos numéros sous la main.` : "Le tirage a lieu sur scène pendant la soirée. Gardez vos numéros sous la main.",
+                  ? ["Payez par carte sur la page sécurisée Stripe.", "Vos numéros s'affichent aussitôt, vos tickets arrivent par email."]
+                  : ["Vos numéros s'affichent aussitôt, vos tickets arrivent par email.", raffle.paymentNote]),
+                draw ? `Tirage sur scène à ${formatTime(raffle.drawTime)}.` : "Tirage sur scène pendant la soirée.",
               ].map((t, n) => (
                 <li key={n} className="grid grid-cols-[2.5rem_1fr] items-baseline gap-3 border-b border-line py-4 text-sand">
                   <span className="display num text-2xl text-champagne">{n + 1}</span>

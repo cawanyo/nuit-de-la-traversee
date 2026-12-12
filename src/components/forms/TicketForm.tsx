@@ -17,7 +17,8 @@ function backFromCancelledPayment() {
     cancelledPayment = url.searchParams.get("paiement") === "annule";
     if (cancelledPayment) {
       url.searchParams.delete("paiement");
-      window.history.replaceState(window.history.state, "", url);
+      // A null state lets the Next router take the new address as its own.
+      window.history.replaceState(null, "", url);
     }
   }
   return cancelledPayment;
@@ -32,11 +33,26 @@ export function TicketForm({ priceCents, max, paymentNote, online }: { priceCent
   const doneRef = useRef<HTMLDivElement>(null);
 
   const cancelled = useSyncExternalStore(noop, backFromCancelledPayment, () => false);
+  // Read again on the next visit: the notice belongs to this return from Stripe only.
+  useEffect(
+    () => () => {
+      cancelledPayment = undefined;
+    },
+    [],
+  );
 
   // Card payment: off to Stripe Checkout.
   useEffect(() => {
     if (state.ok && v.checkout) window.location.assign(v.checkout);
   }, [state.ok, v.checkout]);
+
+  // The browser's back button from Stripe can bring this page back as it was left.
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    const onShow = (ev: PageTransitionEvent) => ev.persisted && setBack(true);
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   useEffect(() => {
     if (state.ok) {
@@ -48,10 +64,10 @@ export function TicketForm({ priceCents, max, paymentNote, online }: { priceCent
   if (state.ok && v.checkout) {
     return (
       <div className="grid gap-4" role="status">
-        <h3 className="display text-4xl text-cream">Direction le paiement…</h3>
-        <p className="text-sand">Vos numéros vous sont gardés. La page de paiement sécurisée s&apos;ouvre.</p>
+        <h3 className="display text-4xl text-cream">{back ? "Paiement non terminé" : "Direction le paiement…"}</h3>
+        <p className="text-sand">{back ? "Vos numéros restent gardés une demi-heure." : "Vos numéros vous sont gardés pendant le paiement."}</p>
         <a href={v.checkout} className="btn btn-primary w-fit">
-          Ouvrir la page de paiement <Icon name="arrow" size={16} />
+          {back ? "Reprendre le paiement" : "Ouvrir la page de paiement"} <Icon name="arrow" size={16} />
         </a>
       </div>
     );

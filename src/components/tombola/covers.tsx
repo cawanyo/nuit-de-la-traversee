@@ -1,4 +1,5 @@
 import type { Prize } from "@/lib/types";
+import { sized } from "@/lib/img";
 
 /*
  * Every prize is drawn as a box: a narrow spine for the shelf and a front cover that turns out of it.
@@ -153,7 +154,7 @@ export function CoverArt({ prize, index }: { prize: Prize; index: number }) {
       {prize.image ? (
         <>
           {/* "slice" fills the frame and crops the overflow, like object-fit: cover. */}
-          <image href={prize.image} x="40" y="420" width={COVER_W - 80} height="370" preserveAspectRatio="xMidYMid slice" />
+          <image href={sized(prize.image, 384)} x="40" y="420" width={COVER_W - 80} height="370" preserveAspectRatio="xMidYMid slice" />
           <rect x="40" y="420" width={COVER_W - 80} height="370" fill="none" stroke={fg} strokeWidth="1.5" />
         </>
       ) : (

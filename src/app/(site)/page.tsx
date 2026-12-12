@@ -6,6 +6,7 @@ import { Hero } from "@/components/hero/Hero";
 import { Countdown } from "@/components/Countdown";
 import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/ui";
+import { stripeConfigured } from "@/lib/payments";
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
@@ -34,7 +35,7 @@ export default async function Home() {
               Le programme de la nuit, <em className="italic text-champagne">jusqu&apos;à minuit</em> et au-delà
             </h2>
             <p className="max-w-lg text-sand">
-              Rentrons dans la nouvelle année dans l&apos;action de grâce. La soirée est ouverte à tous, mais l&apos;inscription est obligatoire.
+              Rentrons dans la nouvelle année dans l&apos;action de grâce. Ouvert à tous, sur inscription.
             </p>
             <Countdown date={event.date} />
           </div>
@@ -68,8 +69,7 @@ export default async function Home() {
               Le Village des Saveurs, <em className="italic text-champagne">votre repas réservé</em>
             </h2>
             <p className="max-w-md text-sand">
-              {caterer.name} sert entrées, plats, desserts et boissons toute la soirée. Pré-commandez en ligne, recevez votre reçu
-              et réglez sur place.
+              {caterer.name} sert toute la soirée. Pré-commandez en ligne, réglez sur place.
             </p>
             {sets.length > 0 && (
               <ul className="border-t border-line">
@@ -103,8 +103,8 @@ export default async function Home() {
                 La tombola, <em className="italic text-champagne">{lots.length} lots à gagner</em>
               </h2>
               <p className="max-w-md text-sand">
-                {formatEuro(raffle.priceCents)} le ticket, numéros {raffle.firstTicket} à {raffle.lastTicket}. Réservez en ligne, vos
-                numéros arrivent par email, et vous réglez sur place.
+                {formatEuro(raffle.priceCents)} le ticket.{" "}
+                {stripeConfigured() && raffle.payOnline ? "Payez en ligne, vos tickets arrivent par email." : "Réservez en ligne, réglez sur place."}
               </p>
               <Link href="/tombola" className="btn btn-primary w-full px-4 tracking-[0.16em] sm:w-fit sm:px-6 sm:tracking-[0.24em]">
                 Voir les lots <Icon name="arrow" size={16} />
@@ -119,7 +119,7 @@ export default async function Home() {
               ))}
               {lots.length > 5 && (
                 <li className="py-4 text-sm text-muted">
-                  Et {lots.length - 5} autre{lots.length - 5 > 1 ? "s" : ""}, à découvrir sur la page Tombola.
+                  Et {lots.length - 5} {lots.length - 5 > 1 ? "autres lots" : "autre lot"}.
                 </li>
               )}
             </ul>
@@ -139,7 +139,7 @@ export default async function Home() {
             Gardez votre place pour <em className="italic text-champagne">la Traversée</em>
           </h2>
           <p className="max-w-lg text-sand">
-            L&apos;inscription prend deux minutes, sans créer de compte. La confirmation arrive par email.
+            Deux minutes, sans compte. Confirmation par email.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/inscription" className="btn btn-primary">

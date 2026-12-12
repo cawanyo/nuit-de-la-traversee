@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s — Nuit de la Traversée",
   },
   description:
-    "La  Du 31 décembre au 1er Janvier: louange, danse, prière et communion fraternelle. Inscription en ligne, sans création de compte.",
+    "Du 31 décembre au 1er janvier : louange, danse, prière et communion fraternelle. Inscription en ligne, sans compte.",
   openGraph: {
     title: "Nuit de la Traversée — 31 décembre Gospel",
     description: "Rentrer dans la nouvelle année avec la louange, la danse, la prière et la communion fraternelle.",
