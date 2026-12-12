@@ -7,7 +7,7 @@ import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/aut
 import { newId, read, write } from "@/lib/db";
 import { removeUpload, saveUpload } from "@/lib/uploads";
 import type { Course } from "@/lib/types";
-import { takenNumbers } from "@/lib/raffle";
+import { lapsed, takenNumbers } from "@/lib/raffle";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const lines = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -350,4 +350,26 @@ export async function saveFaq(fd: FormData) {
     .filter((f) => f.question && f.answer);
   await write((db) => void (db.faq = faq));
   done("/organisateur/evenement", "Questions fréquentes enregistrées");
+}
+
+/* Remise à zéro */
+
+/** Empties the chosen lists before opening, once the organizer has typed VIDER. Everything else stays. */
+export async function resetData(fd: FormData) {
+  await requireAdmin();
+  const back = "/organisateur/evenement";
+  if (s(fd, "confirm").toUpperCase() !== "VIDER") done(back, "Tapez VIDER pour confirmer la remise à zéro", "err");
+  const lists = { registrations: fd.get("registrations") === "on", preorders: fd.get("preorders") === "on", ticketOrders: fd.get("ticketOrders") === "on" };
+  if (!Object.values(lists).some(Boolean)) done(back, "Cochez au moins une liste à vider", "err");
+  const blocked = await write((db) => {
+    // A card payment under way would be taken with no order left to give it its tickets.
+    if (lists.ticketOrders && db.ticketOrders.some((o) => o.status === "en attente" && !lapsed(o)))
+      return "Un paiement par carte est en cours : réessayez dans une demi-heure";
+    if (lists.registrations) db.registrations = [];
+    if (lists.preorders) db.preorders = [];
+    if (lists.ticketOrders) db.ticketOrders = [];
+    return "";
+  });
+  if (blocked) done(back, blocked, "err");
+  done(back, "Données vidées");
 }

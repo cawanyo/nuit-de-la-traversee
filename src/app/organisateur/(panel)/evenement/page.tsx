@@ -1,7 +1,7 @@
 import { read } from "@/lib/db";
 import { AdminHeader } from "@/components/admin";
 import { RepeatRows } from "../RepeatRows";
-import { saveEvent, saveFaq } from "../../actions";
+import { resetData, saveEvent, saveFaq } from "../../actions";
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
@@ -27,7 +27,7 @@ function T({ name, label, value, hint }: { name: string; label: string; value: s
 }
 
 export default async function EvenementAdmin() {
-  const { event, faq } = await read();
+  const { event, faq, registrations, preorders, ticketOrders } = await read();
   return (
     <>
       <AdminHeader title="Événement et FAQ" sub="Ces informations alimentent l'accueil, les infos pratiques, les emails de confirmation et l'agenda." />
@@ -72,6 +72,33 @@ export default async function EvenementAdmin() {
             ]}
           />
           <button className="btn btn-primary w-fit">Enregistrer les questions</button>
+        </form>
+      </section>
+
+      <section className="mt-16 border-t border-line pt-12" aria-labelledby="reset-t">
+        <h2 id="reset-t" className="display text-3xl text-cream">
+          Remise à zéro
+        </h2>
+        <p className="mb-6 mt-2 max-w-2xl text-sand">
+          Avant l&apos;ouverture : efface les inscriptions, pré-commandes ou tickets de test. Le menu, les lots, le programme et les
+          réglages restent. Irréversible : exportez d&apos;abord en CSV si besoin.
+        </p>
+        <form action={resetData} className="grid max-w-xl gap-5">
+          {[
+            { name: "registrations", label: "Inscriptions", n: registrations.length },
+            { name: "preorders", label: "Pré-commandes", n: preorders.length },
+            { name: "ticketOrders", label: "Tickets de tombola", n: ticketOrders.length },
+          ].map((l) => (
+            <label key={l.name} className="flex items-center gap-3 text-cream">
+              <input type="checkbox" name={l.name} defaultChecked className="size-5 accent-[var(--color-terracotta)]" />
+              {l.label} <span className="num text-muted">({l.n})</span>
+            </label>
+          ))}
+          <div className="field">
+            <label htmlFor="reset-confirm">Tapez VIDER pour confirmer</label>
+            <input id="reset-confirm" name="confirm" autoComplete="off" required className="input" />
+          </div>
+          <button className="btn btn-primary w-fit">Vider les listes cochées</button>
         </form>
       </section>
     </>
