@@ -3,7 +3,7 @@ import { after } from "next/server";
 import Stripe from "stripe";
 import { read, write } from "./db";
 import { formatEuro, formatTime } from "./format";
-import { layoutMail, sendMail } from "./mail";
+import { eventParts, layoutMail, sendMail } from "./mail";
 import { ticketsPdf } from "./pdf";
 import { CHECKOUT_MINUTES, takenNumbers } from "./raffle";
 import { siteUrl } from "./site";
@@ -63,15 +63,23 @@ export async function sendTickets(order: TicketOrder, event: EventInfo, raffle: 
   const plural = order.numbers.length > 1;
   const paid = order.status === "payée";
   const pdf = await ticketsPdf(order, event, raffle);
+  const t = plural ? "vos tickets" : "votre ticket";
   const mail = layoutMail(paid ? (plural ? "Vos tickets de tombola" : "Votre ticket de tombola") : plural ? "Vos tickets sont réservés" : "Votre ticket est réservé", [
-    `Bonjour ${order.name},`,
-    paid ? `Votre paiement de ${formatEuro(order.amountCents)} est confirmé.` : "",
-    `${plural ? "Vos numéros" : "Votre numéro"} de tombola : ${order.numbers.join(", ")}.`,
-    paid ? `Réservation n° ${ref}.` : `Réservation n° ${ref} : ${formatEuro(order.amountCents)} à régler sur place.`,
-    paid ? "" : raffle.paymentNote,
-    raffle.drawTime ? `Tirage sur scène à ${formatTime(raffle.drawTime)}.` : "Tirage sur scène pendant la soirée.",
-    `${plural ? "Vos tickets sont" : "Votre ticket est"} en pièce jointe, et ici : ${siteUrl()}${ticketsLink(order)}`,
-  ].filter(Boolean));
+    { p: `Bonjour ${order.name},` },
+    { p: "Merci de participer à la tombola de la Nuit de la Traversée !" },
+    paid
+      ? { p: `Votre paiement de ${formatEuro(order.amountCents)} est bien confirmé.` }
+      : { p: `${plural ? "Vos tickets sont bien réservés" : "Votre ticket est bien réservé"} : ${formatEuro(order.amountCents)} à régler sur place.` },
+    ...eventParts(event),
+    { heading: plural ? "Vos tickets de tombola" : "Votre ticket de tombola" },
+    { field: [plural ? "Vos numéros" : "Votre numéro", order.numbers.join(", ")] },
+    { field: ["Numéro de réservation", ref] },
+    !paid && { field: ["À régler sur place", formatEuro(order.amountCents)] },
+    { p: `${t.replace(/^./, (c) => c.toUpperCase())} ${plural ? "sont" : "est"} en pièce jointe et disponible${plural ? "s" : ""} en ligne :` },
+    { button: [plural ? "Voir mes tickets" : "Voir mon ticket", `${siteUrl()}${ticketsLink(order)}`] },
+    !paid && raffle.paymentNote && { note: raffle.paymentNote },
+    { p: raffle.drawTime ? `Le tirage aura lieu sur scène à ${formatTime(raffle.drawTime)}. Bonne chance !` : "Le tirage aura lieu sur scène pendant la soirée. Bonne chance !" },
+  ]);
   await sendMail({
     to: order.email,
     subject: "Vos tickets de tombola — Nuit de la Traversée",
@@ -108,9 +116,9 @@ async function notifyPaid(order: TicketOrder, event: EventInfo, raffle: Raffle, 
       to: event.contactEmail,
       subject: `[Tombola] Réservation ${order.id.toUpperCase()} à vérifier`,
       ...layoutMail("Numéros en double après un paiement", [
-        `La réservation ${order.id.toUpperCase()} de ${order.name} (${order.email}) est payée par carte.`,
-        `Ses numéros ${clash.join(", ")} sont aussi attribués à une autre réservation. Remboursez-la depuis Stripe ou attribuez d'autres numéros.`,
-      ]),
+        { p: `La réservation ${order.id.toUpperCase()} de ${order.name} (${order.email}) est payée par carte.` },
+        { p: `Ses numéros ${clash.join(", ")} sont aussi attribués à une autre réservation. Remboursez-la depuis Stripe ou attribuez d'autres numéros.` },
+      ], { sign: false }),
     });
   }
   await sendTickets(order, event, raffle);

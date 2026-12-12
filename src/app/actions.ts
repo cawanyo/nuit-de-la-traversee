@@ -5,8 +5,8 @@ import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { newId, read, write } from "@/lib/db";
-import { layoutMail, sendMail } from "@/lib/mail";
-import { formatEuro, formatLongDate, formatTime } from "@/lib/format";
+import { eventParts, layoutMail, sendMail } from "@/lib/mail";
+import { formatEuro } from "@/lib/format";
 import { priceCart, type CartInput } from "@/lib/menu";
 import { receiptPdf } from "@/lib/pdf";
 import { HOLD_MINUTES, allocate, ticketStock } from "@/lib/raffle";
@@ -88,13 +88,17 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
 
   const { reg, event } = result;
   const pdf = `/inscription/billet/${reg.token}`;
-  const mail = layoutMail("Votre place est réservée", [
-    `Bonjour ${reg.firstName},`,
-    `Votre inscription à la Nuit de la Traversée est confirmée pour ${reg.guests} personne${reg.guests > 1 ? "s" : ""}.`,
-    `Rendez-vous le ${formatLongDate(event.date)}, portes à ${formatTime(event.doorsOpen)}, louange à ${formatTime(event.start)}.`,
-    `Lieu : ${event.venueName}, ${event.street}, ${event.city}.`,
-    `Votre numéro d'inscription : ${reg.id.toUpperCase()}. Présentez le QR code de votre PDF à l'entrée.`,
-    `Votre PDF d'inscription : ${siteUrl()}${pdf}`,
+  const mail = layoutMail("Votre inscription est confirmée", [
+    { p: `Bonjour ${reg.firstName},` },
+    { p: `Quelle joie de vous compter parmi nous pour la Nuit de la Traversée ${event.date.slice(0, 4)} !` },
+    { p: `Votre inscription est bien confirmée pour ${reg.guests} personne${reg.guests > 1 ? "s" : ""}.` },
+    ...eventParts(event),
+    { heading: "Vos informations de réservation" },
+    { field: ["Numéro d'inscription", reg.id.toUpperCase()] },
+    { p: "Votre billet est disponible au format PDF :" },
+    { button: ["Accéder à mon billet et télécharger mon QR code", `${siteUrl()}${pdf}`] },
+    { note: "Pensez à télécharger votre PDF et à présenter le QR code de votre billet à l'entrée pour accéder à l'événement." },
+    { p: "Nous avons hâte de vous accueillir pour terminer cette année ensemble dans la joie et la communion !" },
   ]);
   // Mails leave once the answer is sent: the guest never waits on the mail server.
   after(() => sendMail({ to: reg.email, subject: "Inscription confirmée — Nuit de la Traversée", ...mail }));
@@ -156,14 +160,21 @@ export async function placePreorder(_: FormState, fd: FormData): Promise<FormSta
   const ref = order.id.toUpperCase();
   const receipt = `/village/recu/${order.token}`;
   const mail = layoutMail(changed ? "Votre pré-commande est modifiée" : "Votre pré-commande est enregistrée", [
-    `Bonjour ${order.name},`,
+    { p: `Bonjour ${order.name},` },
     changed
-      ? `Votre pré-commande n° ${ref} est modifiée : ${formatEuro(order.totalCents)} à régler sur place. Ce reçu remplace le précédent.`
-      : `Votre pré-commande n° ${ref} est enregistrée : ${formatEuro(order.totalCents)} à régler sur place.`,
-    caterer.pickupNote,
-    `Votre reçu est en pièce jointe, et ici : ${siteUrl()}${receipt}`,
-    `Pour modifier ou supprimer votre commande, entrez son numéro (${ref}) sur ${siteUrl()}${MANAGE}`,
-  ].filter(Boolean));
+      ? { p: "Votre pré-commande au Village des Saveurs est bien modifiée. Ce nouveau reçu remplace le précédent." }
+      : { p: "Merci pour votre pré-commande au Village des Saveurs ! Elle est bien enregistrée." },
+    ...eventParts(event),
+    { heading: "Votre commande" },
+    { field: ["Numéro de commande", ref] },
+    { field: ["Total à régler sur place", formatEuro(order.totalCents)] },
+    { p: "Votre reçu est en pièce jointe et disponible en ligne :" },
+    { button: ["Voir mon reçu", `${siteUrl()}${receipt}`] },
+    caterer.pickupNote && { note: caterer.pickupNote },
+    { p: `Pour modifier ou supprimer votre commande, entrez son numéro (${ref}) ici :` },
+    { link: ["Gérer ma pré-commande", `${siteUrl()}${MANAGE}`] },
+    { p: "Nous avons hâte de vous régaler au Village des Saveurs !" },
+  ]);
   after(async () => {
     const pdf = await receiptPdf(order, event, caterer);
     await sendMail({
@@ -212,9 +223,12 @@ export async function cancelOwnPreorder(_: FormState, fd: FormData): Promise<For
     to: order.email,
     subject: "Pré-commande supprimée — Nuit de la Traversée",
     ...layoutMail("Votre pré-commande est supprimée", [
-      `Bonjour ${order.name},`,
-      `Votre pré-commande n° ${ref} est supprimée. Vous n'avez rien à régler.`,
-      `Vous pouvez en passer une nouvelle sur ${siteUrl()}/village`,
+      { p: `Bonjour ${order.name},` },
+      { p: "Votre pré-commande au Village des Saveurs est bien supprimée. Vous n'avez rien à régler." },
+      { field: ["Numéro de commande", ref] },
+      { p: "Une envie vous reprend ? Vous pouvez en passer une nouvelle à tout moment :" },
+      { button: ["Commander au Village des Saveurs", `${siteUrl()}/village`] },
+      { p: "Nous avons hâte de vous retrouver pour terminer cette année ensemble dans la joie et la communion !" },
     ]),
   }));
   return { ok: true, values: { ref } };

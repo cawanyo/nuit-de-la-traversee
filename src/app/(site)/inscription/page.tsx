@@ -36,7 +36,7 @@ export default async function InscriptionPage() {
               { icon: "calendar", text: formatLongDate(event.date).replace(/^./, (c) => c.toUpperCase()) },
               { icon: "clock", text: `Portes ${formatTime(event.doorsOpen)} · fin vers ${formatTime(event.end)}` },
               { icon: "pin", text: `${event.venueName}, ${event.city}` },
-              { icon: "users", text: left > 50 ? `${event.capacity} places dans la salle` : `Plus que ${left} places` },
+              // { icon: "users", text: left > 50 ? `${event.capacity} places dans la salle` : `Plus que ${left} places` },
             ].map((r) => (
               <li key={r.icon} className="flex items-center gap-4 border-b border-line py-4 text-cream">
                 <Icon name={r.icon} size={18} className="shrink-0 text-champagne" />
