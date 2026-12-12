@@ -27,7 +27,8 @@ export async function startCheckout(order: TicketOrder, raffle: Raffle, event: E
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     locale: "fr",
-    customer_email: order.email,
+    // Card only, and the email is not sent ahead: Stripe offers no Link code to a known address.
+    allowed_payment_method_types: ["card"],
     client_reference_id: order.id,
     line_items: [
       {
