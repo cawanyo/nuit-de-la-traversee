@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../Icon";
+
+/** Time each look stays in front while the line walks on its own; a touch holds it this long more. */
+const AUTO_MS = 3800;
+const HOLD_MS = 6000;
 
 type Colour = "noir" | "champagne" | "terracotta";
 /** `size`: the person's height against an adult's, so children stand smaller in the line. */
@@ -31,6 +36,11 @@ export function Runway({ looks }: { looks: Look[] }) {
   const rollRef = useRef<HTMLSpanElement>(null);
   const liveRef = useRef<HTMLParagraphElement>(null);
   const api = useRef<{ go: (step: number) => void }>(null);
+  const [playing, setPlaying] = useState(true);
+  const playingRef = useRef(true);
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
   const N = looks.length;
 
   useEffect(() => {
@@ -87,7 +97,7 @@ export function Runway({ looks }: { looks: Look[] }) {
       if (now !== shown) {
         shown = now;
         cards.forEach((c, i) => c.toggleAttribute("data-on", i === now));
-        live.textContent = `Tenue ${now + 1} sur ${N} : ${looks[now].name}. ${looks[now].note}`;
+        if (!auto) live.textContent = `Tenue ${now + 1} sur ${N} : ${looks[now].name}. ${looks[now].note}`;
       }
     };
 
@@ -116,15 +126,38 @@ export function Runway({ looks }: { looks: Look[] }) {
       }
     }
 
-    const go = (step: number) => {
+    // Autoplay: one step at a time, held while the visitor points at, holds or focuses the line.
+    let touched = 0, hover = false, focused = false, auto = false;
+    const touch = () => {
+      touched = Date.now();
+      auto = false;
+    };
+    const go = (step: number, byUser = true) => {
+      if (byUser) touch();
       target = Math.round(target) + step;
       wake();
     };
     api.current = { go };
+    const tick = window.setInterval(() => {
+      if (calm || !playingRef.current || !visible || down || hover || focused || document.hidden) return;
+      if (Date.now() - touched < HOLD_MS) return;
+      auto = true;
+      go(1, false);
+    }, AUTO_MS);
+    const onFocusIn = () => (focused = true);
+    const onFocusOut = (e: FocusEvent) => !stage.contains(e.relatedTarget as Node) && (focused = false);
 
     const pull = () => Math.max(150, W * 0.2);
-    const onEnter = (e: PointerEvent) => e.pointerType === "mouse" && ring.classList.add("show");
-    const onLeave = () => ring.classList.remove("show");
+    const onEnter = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      hover = true;
+      ring.classList.add("show");
+    };
+    const onLeave = () => {
+      hover = false;
+      touched = Date.now();
+      ring.classList.remove("show");
+    };
     const onMove = (e: PointerEvent) => {
       const r = stage.getBoundingClientRect();
       mx = e.clientX - r.left;
@@ -139,6 +172,7 @@ export function Runway({ looks }: { looks: Look[] }) {
     const onDown = (e: PointerEvent) => {
       if ((e.target as HTMLElement).closest("a,button")) return;
       down = true;
+      touch();
       sx = e.clientX;
       st = target;
       moved = 0;
@@ -189,6 +223,8 @@ export function Runway({ looks }: { looks: Look[] }) {
     stage.addEventListener("pointercancel", onUp);
     stage.addEventListener("wheel", onWheel, { passive: false });
     stage.addEventListener("keydown", onKey);
+    stage.addEventListener("focusin", onFocusIn);
+    stage.addEventListener("focusout", onFocusOut);
     const ro = new ResizeObserver(size);
     ro.observe(stage);
     const io = new IntersectionObserver(([en]) => {
@@ -203,6 +239,9 @@ export function Runway({ looks }: { looks: Look[] }) {
 
     return () => {
       cancelAnimationFrame(raf);
+      clearInterval(tick);
+      stage.removeEventListener("focusin", onFocusIn);
+      stage.removeEventListener("focusout", onFocusOut);
       clearTimeout(wheelT);
       ro.disconnect();
       io.disconnect();
@@ -249,6 +288,15 @@ export function Runway({ looks }: { looks: Look[] }) {
               </button>
               <button type="button" className="rw-step" aria-label="Tenue suivante" onClick={() => api.current?.go(1)}>
                 →
+              </button>
+              <button
+                type="button"
+                className="rw-step rw-play"
+                aria-pressed={!playing}
+                aria-label={playing ? "Arrêter le défilement automatique" : "Relancer le défilement automatique"}
+                onClick={() => setPlaying((v) => !v)}
+              >
+                <Icon name={playing ? "pause" : "play"} size={14} />
               </button>
             </span>
           </div>

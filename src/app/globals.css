@@ -688,3 +688,4 @@ p {
   .rw-win { font-size: 3.25rem; line-height: 3.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .rw-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rw-play { display: none; } }
