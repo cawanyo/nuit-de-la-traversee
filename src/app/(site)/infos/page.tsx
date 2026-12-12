@@ -108,7 +108,7 @@ export default async function InfosPage() {
         </div>
       </section>
 
-      <section aria-labelledby="joindre" className="border-t border-line py-[clamp(4rem,10vh,6.5rem)]">
+      {/* <section aria-labelledby="joindre" className="border-t border-line py-[clamp(4rem,10vh,6.5rem)]">
         <div className="wrap grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <h2 id="joindre" className="display text-title text-cream">
             Joindre l&apos;équipe
@@ -133,7 +133,7 @@ export default async function InfosPage() {
             </p>
           </div>
         </div>
-      </section>
+      </section> */}
     </>
   );
 }
