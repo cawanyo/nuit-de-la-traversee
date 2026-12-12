@@ -25,10 +25,10 @@ export async function SiteFooter() {
           </p>
           <p>{event.venueName}</p>
           <p>{event.street}</p>
-          <p>{event.contactPhone}</p>
-          {/* <a href={`mailto:${event.contactEmail}`} className="link mt-3 w-fit">
+          {/* <p>{event.contactPhone}</p> */}
+          <a href={`mailto:${event.contactEmail}`} className="link mt-3 w-fit">
             {event.contactEmail}
-          </a> */}
+          </a>
         </div>
       </div>
       <div className="wrap flex flex-col gap-4 border-t border-line py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
