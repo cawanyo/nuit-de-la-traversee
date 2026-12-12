@@ -4,6 +4,17 @@ import { readContent } from "@/lib/db";
 import { formatLongDate, formatTime, isPlaceholder } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { Placeholder } from "@/components/ui";
+import { Runway, type Look } from "@/components/dresscode/Runway";
+
+/** Guests cut out from the family photo, one look each. */
+const LOOKS: Look[] = [
+  { src: "/img/dresscode/look-1.webp", w: 479, h: 1100, size: 0.97, alt: "Une jeune femme en longue robe satinée champagne", name: "Robe satinée", note: "Longue et fluide, ton champagne.", colours: ["champagne"] },
+  { src: "/img/dresscode/look-2.webp", w: 344, h: 1100, alt: "Un homme aux cheveux blancs en smoking noir, nœud papillon champagne", name: "Smoking noir", note: "Nœud papillon et pochette champagne.", colours: ["noir", "champagne"] },
+  { src: "/img/dresscode/look-3.webp", w: 383, h: 1100, size: 0.66, alt: "Une fillette en robe de velours terracotta", name: "Robe de velours", note: "Du velours terracotta pour les plus jeunes.", colours: ["terracotta"] },
+  { src: "/img/dresscode/look-4.webp", w: 345, h: 1100, size: 1.02, alt: "Un homme en smoking noir, nœud papillon noir et pochette champagne", name: "Costume noir", note: "Chemise blanche, nœud noir, pochette champagne.", colours: ["noir", "champagne"] },
+  { src: "/img/dresscode/look-5.webp", w: 350, h: 1100, size: 0.72, alt: "Un garçon en costume noir et nœud papillon", name: "Costume enfant", note: "Costume noir et nœud papillon, comme les grands.", colours: ["noir"] },
+  { src: "/img/dresscode/look-6.webp", w: 386, h: 1100, size: 0.97, alt: "Une femme en longue robe terracotta", name: "Robe terracotta", note: "Une couleur franche, une coupe sobre.", colours: ["terracotta"] },
+];
 
 // Reads live event data on each request; a short wait on navigation is expected.
 export const instant = false;
@@ -61,6 +72,19 @@ export default async function InfosPage() {
             </a>
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="dress" className="pt-[clamp(4rem,10vh,6.5rem)]">
+        <div className="wrap mb-10 grid gap-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:items-end">
+          <div className="grid gap-4">
+            <p className="caps text-champagne">Dress code</p>
+            <h2 id="dress" className="display text-title text-cream">
+              Noir, champagne <em className="italic text-champagne">et terracotta</em>
+            </h2>
+          </div>
+          <p className="max-w-md text-sand">Les trois couleurs de la soirée. Portez-en une, ou mariez-les.</p>
+        </div>
+        <Runway looks={LOOKS} />
       </section>
 
       <section aria-labelledby="venir" className="border-t border-line bg-ink-1 py-[clamp(4rem,10vh,6.5rem)]">
