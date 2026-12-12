@@ -27,7 +27,7 @@ export default async function ProgrammePage() {
             Le programme <em className="italic text-champagne">heure par heure</em>
           </>
         }
-        lede={`${formatLongDate(event.date).replace(/^./, (c) => c.toUpperCase())}. Portes à ${formatTime(event.doorsOpen)}, louange à ${formatTime(event.start)}, fin vers ${formatTime(event.end)}.`}
+        lede={`${formatLongDate(event.date).replace(/^./, (c) => c.toUpperCase())}. Ouverture du village des saveurs ${formatTime(event.doorsOpen)}, Ouverture des portes à 21h, fin vers ${formatTime(event.end)}.`}
         aside={<Photo src="/img/site/micro.jpg" alt="Un micro sur scène devant les lumières de la salle" ratio="4/3" priority sizes="(min-width: 1024px) 38vw, 100vw" />}
       >
         <Link href="/inscription" className="btn btn-primary">
@@ -42,7 +42,7 @@ export default async function ProgrammePage() {
               Le déroulé
             </h2>
             <p className="mt-5 max-w-sm text-sand">
-              Les horaires peuvent bouger de quelques minutes. Le compte à rebours, lui, tombe pile à minuit.
+              Ce programme est susceptible d&apos;être modifié.
             </p>
           </div>
 

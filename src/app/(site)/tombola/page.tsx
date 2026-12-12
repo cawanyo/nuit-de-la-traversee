@@ -36,8 +36,7 @@ export default async function TombolaPage() {
             La tombola <em className="italic text-champagne">de la Traversée</em>
           </h1>
           <p className="enter max-w-xl text-lg text-sand" style={{ "--i": 1 } as React.CSSProperties}>
-            {lots.length} lots à gagner. {price} le ticket, numéros {raffle.firstTicket} à {raffle.lastTicket}
-            {draw ? `, ${draw}` : ""}.
+            {lots.length} lots à gagner. {price} le ticket
           </p>
           {open && (
             <a href="#tickets" className="btn btn-primary enter" style={{ "--i": 2 } as React.CSSProperties}>
